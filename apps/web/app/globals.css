@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+:root {
+  --canvas: #F4F6FA;
+  --surface: #FFFFFF;
+  --ink: #18213A;
+  --ink-muted: #4A556B;
+  --primary: #2347A8;
+  --on-primary: #FFFFFF;
+  --control-border: #6B7690;
+  --hairline: #C9D0DC;
+  --tape: #FFD84D;
+  --on-tape: #18213A;
+  --error: #B3261E;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #11151F;
+    --surface: #1A2030;
+    --ink: #E8ECF4;
+    --ink-muted: #A7B0C2;
+    --primary: #8FA8FF;
+    --on-primary: #11151F;
+    --control-border: #7C879C;
+    --hairline: #1A2030;
+    --tape: #FFD84D;
+    --on-tape: #11151F;
+    --error: #FF8A80;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-control-border: var(--control-border);
+  --color-hairline: var(--hairline);
+  --color-tape: var(--tape);
+  --color-on-tape: var(--on-tape);
+  --color-error: var(--error);
+
+  --color-background: var(--canvas);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-muted-foreground: var(--ink-muted);
+  --color-primary-foreground: var(--on-primary);
+  --color-border: var(--hairline);
+  --color-input: var(--control-border);
+  --color-ring: var(--primary);
+  --color-destructive: var(--error);
+
+  --radius-input: 8px;
+  --radius-button: 10px;
+  --radius-panel: 12px;
+  --radius-chip: 4px;
+
+  --font-sans: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-label: 13px;
+  --text-input: 15px;
+  --text-body: 16px;
+  --text-section: 17px;
+  --text-title: 20px;
+}
+
+@layer base {
+  html {
+    color-scheme: light dark;
+  }
+
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    letter-spacing: 0;
+    padding-bottom: var(--consent-banner-h, 0px);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
