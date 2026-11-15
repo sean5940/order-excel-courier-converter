@@ -1,0 +1,73 @@
+import { COURIERS, MARKETS } from './catalog'
+import type { Courier, Direction, Feature, Market } from './catalog'
+
+export const ALLOWED_PARAM_KEYS = ['direction', 'market', 'courier', 'row_count', 'mapping_source', 'feature'] as const
+export type MappingSource = 'saved' | 'new'
+export type AnalyticsEvent =
+  | { name: 'upload_view'; params: { direction: Direction } }
+  | { name: 'convert_complete'; params: { direction: Direction; market: Market; courier: Courier; row_count: number; mapping_source: MappingSource } }
+  | { name: 'repeat_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
+  | { name: 'locked_feature_impression'; params: { feature: Feature } }
+  | { name: 'price_view'; params: { feature: Feature } }
+  | { name: 'preregister_submit'; params: { feature: Feature } }
+
+declare global {
+  interface Window {
+    dataLayer?: unknown[]
+    gtag?: (...args: unknown[]) => void
+  }
+}
+
+const PENDING_LIMIT = 50
+
+const ENUM_VALUES: Record<string, readonly string[]> = {
+  direction: ['to_courier', 'to_market'],
+  market: MARKETS,
+  courier: COURIERS,
+  mapping_source: ['saved', 'new'],
+  feature: ['multi_market', 'bundle'],
+}
+
+let gate: 'unknown' | 'granted' | 'denied' = 'unknown'
+let pending: AnalyticsEvent[] = []
+
+// 호출 때마다 읽는다. 시험에서 환경값을 바꿔 가며 쓸 수 있고, Next 는 빌드 때 이 리터럴을 값으로 바꾼다.
+export function measurementId(): string {
+  return process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID ?? ''
+}
+
+export function sanitizeParams(params: Record<string, unknown>): Record<string, string | number> {
+  const clean: Record<string, string | number> = {}
+  for (const key of ALLOWED_PARAM_KEYS) {
+    if (!Object.prototype.hasOwnProperty.call(params, key)) continue
+    const value = params[key]
+    if (key === 'row_count') {
+      if (typeof value === 'number' && Number.isInteger(value) && value >= 0) clean[key] = value
+    } else if (typeof value === 'string' && ENUM_VALUES[key].includes(value)) {
+      clean[key] = value
+    }
+  }
+  return clean
+}
+
+function send(event: AnalyticsEvent): void {
+  if (typeof window === 'undefined' || typeof window.gtag !== 'function') return
+  window.gtag('event', event.name, sanitizeParams(event.params))
+}
+
+export function track(event: AnalyticsEvent): void {
+  if (measurementId() === '') return
+  if (gate === 'denied') return
+  if (gate === 'granted') {
+    send(event)
+    return
+  }
+  if (pending.length < PENDING_LIMIT) pending.push(event)
+}
+
+export function setAnalyticsGate(next: 'granted' | 'denied'): void {
+  gate = next
+  const queued = pending
+  pending = []
+  if (next === 'granted') queued.forEach(send)
+}
