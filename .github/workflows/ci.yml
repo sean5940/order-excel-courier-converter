@@ -1,0 +1,95 @@
+# CI 체크 정의(ADR-0001 7절). CI 는 하네스가 로컬에서 돌린다(ADR-0049).
+# uses 단계(checkout·setup-node·setup-java·upload-artifact)는 로컬 실행이 건너뛰고,
+# 런타임 판은 저장소 루트 .tool-versions(java zulu-21.54.109)에 기댄다.
+# 앞의 넷(typecheck·lint·unit·build)이 필수이고 acceptance 는 비필수다.
+name: ci
+
+on:
+  workflow_dispatch:
+
+jobs:
+  typecheck:
+    name: CIC-0001 타입 검사
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장소 받기
+        uses: actions/checkout@v4
+      - name: Node 준비
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 의존성 설치
+        run: cd apps/web && npm ci
+      - name: 타입 검사
+        run: cd apps/web && npx tsc --noEmit
+
+  lint:
+    name: CIC-0002 린트
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장소 받기
+        uses: actions/checkout@v4
+      - name: Node 준비
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 의존성 설치
+        run: cd apps/web && npm ci
+      - name: 린트
+        run: cd apps/web && npx eslint .
+
+  unit:
+    name: CIC-0003 단위 시험
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장소 받기
+        uses: actions/checkout@v4
+      - name: Node 준비
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 의존성 설치
+        run: cd apps/web && npm ci
+      - name: 단위 시험
+        run: cd apps/web && npx vitest run --exclude 'test/acceptance/**' --reporter=default --reporter=json --outputFile.json=.ultra/test-report.json
+
+  build:
+    name: CIC-0004 정적 빌드
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장소 받기
+        uses: actions/checkout@v4
+      - name: Node 준비
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 의존성 설치
+        run: cd apps/web && npm ci
+      - name: 정적 빌드
+        run: cd apps/web && npm run build
+
+  acceptance:
+    name: CIC-0005 acceptance 인수 시험
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장소 받기
+        uses: actions/checkout@v4
+      - name: Node 준비
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Java 준비
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 21
+      - name: 의존성 설치
+        run: cd apps/web && npm ci
+      - name: 인수 시험
+        run: cd apps/web && NEXT_PUBLIC_PREREGISTER_EMULATOR_HOST=127.0.0.1:8080 NEXT_PUBLIC_GA4_MEASUREMENT_ID=G-TEST000000 npm run build && npx firebase-tools emulators:exec --only firestore --project demo-order-excel-courier-converter "npx vitest run test/acceptance --reporter=default --reporter=json --outputFile.json=.ultra/acceptance-report.json"
+      - name: 인수 시험 리포트 올리기
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ultra-acceptance-report
+          path: apps/web/.ultra/acceptance-report.json
