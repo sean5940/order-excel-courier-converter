@@ -35,7 +35,8 @@ export function PreregisterForm(): JSX.Element {
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
     // 한글을 조합하는 중에 누른 엔터는 글자 확정이라 보내지 않는다.
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    // Safari 는 확정 엔터에서 isComposing 을 false 로 주고 keyCode 229 를 준다.
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
     event.preventDefault()
     void send()
   }

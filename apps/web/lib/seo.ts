@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { formatMonthlyPrice } from './pricing'
 
 export type SeoPage = 'home' | 'reverse' | 'pricing'
 
@@ -25,7 +26,7 @@ export const PAGE_COPY: Record<SeoPage, { title: string; description: string }> 
   },
   pricing: {
     title: '출시 알림 신청 - 송장 엑셀 변환기',
-    description: '여러 마켓 합치기·묶음배송 합치기 기능의 월 9,900원 출시 알림을 신청해요. 아직 결제는 받지 않아요.',
+    description: `여러 마켓 합치기·묶음배송 합치기 기능의 ${formatMonthlyPrice()} 출시 알림을 신청해요. 아직 결제는 받지 않아요.`,
   },
 }
 

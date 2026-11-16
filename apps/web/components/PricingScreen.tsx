@@ -20,7 +20,7 @@ export function PricingScreen(): JSX.Element {
 
   const copy = FEATURE_COPY[feature]
   return (
-    <div className="min-h-15">
+    <div className="min-h-20">
       <p data-ux-key="ux.order_excel_courier_converter.03.feature_name" className="text-title font-bold">
         {copy.name}
       </p>

@@ -22,7 +22,7 @@ export default function PricingPage(): JSX.Element {
       <h1 className="mt-2 text-title font-bold">출시 알림 신청</h1>
       <section aria-label="가격 안내" className="mt-4 rounded-panel border border-hairline bg-surface p-4">
         {/* 기능 이름과 한 줄 설명이 들어설 높이를 미리 잡아 둔다 */}
-        <Suspense fallback={<div aria-hidden="true" className="min-h-15" />}>
+        <Suspense fallback={<div aria-hidden="true" className="min-h-20" />}>
           <PricingScreen />
         </Suspense>
         <p data-ux-key="ux.order_excel_courier_converter.03.price" className="mt-4 text-title font-bold tabular-nums">
