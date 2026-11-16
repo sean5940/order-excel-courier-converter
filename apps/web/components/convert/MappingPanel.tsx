@@ -5,7 +5,7 @@ import { COMMON_COPY, uxKey, type ScreenCopy } from './copy'
 import { columnLetter } from './state'
 
 const SELECT =
-  'min-h-11 w-full min-w-0 rounded-input border border-control-border bg-surface px-3 text-input text-ink disabled:cursor-not-allowed disabled:opacity-60'
+  'min-h-11 w-full min-w-0 rounded-input border border-control-border bg-surface px-3 text-(length:--text-input) text-ink disabled:cursor-not-allowed disabled:opacity-60'
 
 // 행 하나는 대상 열 테이프 칩과 원본 열 선택 상자 하나다(구현 문서 A2)
 export function MappingPanel(props: {

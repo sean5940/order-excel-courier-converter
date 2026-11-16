@@ -19,7 +19,7 @@ export function UploadButton(props: {
   return (
     <label
       data-ux-key={props.uxKey}
-      className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-button px-4 text-center text-input font-bold focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 ${VARIANT[props.variant]}`}
+      className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-button px-4 text-center text-(length:--text-input) font-bold focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 ${VARIANT[props.variant]}`}
     >
       {props.label}
       <input

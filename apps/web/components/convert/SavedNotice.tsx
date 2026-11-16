@@ -28,7 +28,7 @@ export function SavedNotice(props: { copy: ScreenCopy; mapping: ColumnMapping; b
         <button
           type="button"
           data-ux-key={savedOrLockedKey(copy, 'edit_mapping')}
-          className="inline-flex min-h-11 items-center justify-center rounded-button border border-control-border bg-surface px-4 text-input font-bold text-primary disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-11 items-center justify-center rounded-button border border-control-border bg-surface px-4 text-(length:--text-input) font-bold text-primary disabled:cursor-not-allowed disabled:opacity-60"
           disabled={props.busy}
           onClick={props.onEdit}
         >

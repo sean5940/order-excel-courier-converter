@@ -3,7 +3,7 @@ import type { JSX } from 'react'
 import type { Direction } from '../../lib/catalog'
 import { COMMON_COPY, uxKey, type ScreenCopy } from './copy'
 
-const TAB = 'flex min-h-11 items-center justify-center rounded-button px-3 text-center text-input font-semibold'
+const TAB = 'flex min-h-11 items-center justify-center rounded-button px-3 text-center text-(length:--text-input) font-semibold'
 const CURRENT = 'bg-primary text-on-primary'
 const OTHER = 'border border-control-border bg-surface text-primary'
 

@@ -5,7 +5,7 @@ import { COMMON_COPY, uxKey, type ScreenCopy } from './copy'
 import { UploadButton } from './UploadButton'
 
 const SELECT =
-  'min-h-11 w-full min-w-0 rounded-input border border-control-border bg-surface px-3 text-input text-ink disabled:cursor-not-allowed disabled:opacity-60'
+  'min-h-11 w-full min-w-0 rounded-input border border-control-border bg-surface px-3 text-(length:--text-input) text-ink disabled:cursor-not-allowed disabled:opacity-60'
 const LABEL = 'text-label font-semibold text-ink-muted'
 
 function FileSlot(props: { fileName: string | null; detail: string | null; children: JSX.Element }): JSX.Element {
