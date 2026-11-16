@@ -1,0 +1,98 @@
+<!-- template: impl-plan/v1.3 -->
+---
+doc-type: impl-plan
+template-version: impl-plan/v1.3
+created: 2026-11-16
+last-reviewed: 2026-11-16
+status: draft
+epic-key: order-excel-courier-converter
+task-id: TASK-1
+input-docs:
+  - .planning/epics/order-excel-courier-converter/brief.md
+  - .planning/epics/order-excel-courier-converter/tasks/TASK-1.md
+  - .planning/epics/order-excel-courier-converter/context/TASK-1.md
+related: []
+supersedes: null
+superseded-by: null
+---
+
+# Impl: TASK-1 두 변환 화면(주문을 택배 양식으로·송장을 마켓 양식으로)
+
+## 판정 요약
+
+- 만드는 것: TASK-0a 스텁 넷(`lib/excel/read.ts`·`lib/excel/convert.ts`·`lib/download.ts`·`lib/mapping-store.ts`)을 ADR-0001 2절대로 채우고, `components/ConvertScreen.tsx` 와 `components/convert/**` 로 UX-01(잠긴 기능 버튼 밖)·UX-02 의 empty·default·loading·error·locked·saved 상태를 그린다. 이 task 는 화면 명세(brief 4.1·4.2)가 있는 UI task 라 draft PR 이다.
+- 지금 판정할 것(task 원문과 다르게 가는 결정은 위치를 적는다):
+  - D1. 열 맞추기 선택 상자의 「빈 칸」 선택지 문구를 「비워 두기」 로 둔다. brief 4.1·4.2 「보이는 문구」 표에 이 자리가 없다. `MappingPair.source` 가 `null`(빈 칸)일 수 있어 선택지가 하나 있어야 한다.
+  - D2. 02(to_market) 열 맞추기 패널은 견본 머리글 가운데 이름에 `주문번호` 가 든 첫 열과 `송장` 이 든 첫 열 두 줄만 보인다(brief 4.2 default 「주문번호·송장번호 두 줄」). 둘 다 못 찾으면 견본 머리글 전부를 보인다. 보이지 않는 견본 열은 `source: null` 로 비워 쓴다(task 2절 「마켓 견본의 택배사 열 채우기 제외」).
+  - D3. 견본 파일에 머리글이 하나도 없으면(빈 시트) `not_excel` 로 분류한다. `parseTemplateFile` 의 오류 종류가 `not_excel`·`encrypted` 둘뿐이라서다.
+  - D4. saved 상태에서 마켓·택배사 선택을 바꾸면 저장본 짝과 달라지므로(ADR 2절 「고른 짝이 저장본과 같고」) 저장한 열 맞춤을 열린 열 맞추기 패널로 펼치고 `mapping_source` 는 new 가 된다.
+  - D5. `mapping_source` 는 저장본에서 불러온 열 맞춤을 짝 하나도 바꾸지 않고 변환했을 때만 saved 다. 「열 맞춤 고치기」 를 눌렀어도 고르지 않고 그대로 변환하면 saved 로 센다(brief 4.1 saved 「고치지 않고 변환하면 saved」).
+- 남은 위험:
+  - 수천 행 파일의 메인 스레드 부담(ADR-0001 3절 Negative). 500행마다 `setTimeout(0)` 으로 양보만 한다.
+  - V1(인수 시험)·V5(사진)는 Firestore 에뮬레이터와 Java·Playwright 브라우저가 이 머신에 있어야 돈다. 못 돌면 PR 확인 표에 미확인으로 남긴다.
+  - V6 의 `git diff` 에는 이 문서(`.planning/` 하네스 산출물)가 든다. 앱 파일만 V6 목록과 대조하고 `.planning/` 경로는 따로 적는다(TASK-0a 구현 문서와 같은 처리).
+
+| 미결 사안 | 대기처 | 필요한 조치 |
+|---|---|---|
+
+## 1. 가정·전제
+
+- A1. vitest 는 jsdom 없이 node 환경이다(TASK-0a A3). 단위 시험은 lib 순수 함수만 보고, `Storage` 는 Map 으로 만든 가짜를 인자로 넘긴다. 화면은 인수 시험(V1)과 사진(V5)으로 본다.
+- A2. 인수 시험 도우미(`test/acceptance/support/ui.ts`)가 요구하는 DOM 꼴을 따른다.
+  - 올리기 요소(`order_upload`·`reply_upload`·`template_upload`·`reupload_button`)는 `data-ux-key` 를 단 `<label>` 안에 `input[type=file]`(시각적으로 숨김, `sr-only`)을 품는다. 도우미가 안쪽 `input[type=file]` 을 찾아 바로 넣는다.
+  - 마켓·택배사 선택 상자는 `data-ux-key` 를 단 네이티브 `<select>` 이고 option 글자는 `MARKET_LABELS`·`COURIER_LABELS` 다.
+  - 열 맞추기 행은 행 하나가 `<select>` 하나만 품는 감싸개이고 그 안에 대상 열 이름만 든 글자 노드(테이프 칩)가 있다. 원본 열 option 글자는 「열 문자 + 공백 + 머리글」(예: `B 수취인명`)이고 value 는 머리글 그대로다. 「비워 두기」 option value 는 빈 글자다.
+  - `mapping_panel` 안에는 열 맞추기 행의 select 밖 다른 select 가 없다.
+- A3. 변환 흐름: 버튼 → loading 표시 → 한 프레임 양보 → `convertInChunks`(500행) → `writeWorkbook` → `downloadBytes` → `track(convert_complete)` → `saveMapping` → `recordConvert` → 조건이 맞으면 `track(repeat_convert)`. TC-001 의 진행 표시 관측은 MutationObserver 라 한 번만 DOM 에 붙으면 된다.
+- A4. `upload_view` 는 `ConvertScreen` 의 마운트 effect 에서 ref 가드로 한 번 보낸다. 동의 전이면 `track` 이 큐에 쥔다(TASK-0a).
+- A5. 내려받기 Blob URL 은 `<a download>` 클릭 뒤 30초 후 `revokeObjectURL` 한다(즉시 해제하면 일부 브라우저가 내려받기를 놓친다).
+- A6. 엑셀 판정: 파일 앞 바이트가 ZIP(`PK\x03\x04`)이나 CFB(`D0 CF 11 E0 A1 B1 1A E1`)가 아니면 `not_excel` 이다. SheetJS 는 글자 파일도 CSV 로 읽어 버려서 형식을 먼저 본다. CFB 이면서 디렉터리 이름에 UTF-16LE `EncryptionInfo`·`EncryptedPackage` 가 있으면 `encrypted`. SheetJS 가 암호·password 오류를 던져도 `encrypted`, 그 밖의 예외는 `not_excel`.
+- A7. 저장소 접근(`localStorage`)은 모두 try/catch 로 감싼다. 막힌 브라우저에서는 저장 없이 변환만 된다.
+- A8. 날짜는 `Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' })` 로 `YYYY-MM-DD` 를 얻는다. `recordConvert` 는 첫 변환 날이 없으면 오늘을 적고 false, 있으면 (오늘 - 첫 날) 일수가 1~7 이면 true.
+
+## 2. 영향 파일
+
+| 파일 | 변경 종류 | 사유 | 출처 |
+|---|---|---|---|
+| `apps/web/lib/excel/read.ts` | 수정(스텁 채움) | 형식 판정·암호 판정·첫 시트 읽기(`raw: false`, 빈 칸 `''`) | read |
+| `apps/web/lib/excel/convert.ts` | 수정 | 열 추천·빠진 열·행 변환·500행 양보·문자열 셀 쓰기·결과 파일 이름 | read |
+| `apps/web/lib/download.ts` | 수정 | Blob URL + `<a download>` | read |
+| `apps/web/lib/mapping-store.ts` | 수정 | 방향별 저장·불러오기·저장본 대조·첫 변환 날 | read |
+| `apps/web/lib/excel/read.test.ts` | 신규 | V2: `isEncryptedWorkbook` CFB `EncryptionInfo` 참, 형식 오류·행 0 | - |
+| `apps/web/lib/excel/convert.test.ts` | 신규 | V2: `convertRows` 가 `010…` 그대로, 쓰기 셀 `t: 's'` | - |
+| `apps/web/lib/mapping-store.test.ts` | 신규 | 저장·깨진 JSON·대조·7일 판정 | - |
+| `apps/web/components/ConvertScreen.tsx` | 수정 | 클라이언트 컴포넌트, 상태 관리와 패널 조립 | read |
+| `apps/web/components/convert/*.tsx` | 신규 | 단계 탭·파일 칸·열 맞추기·진행·오류·암호 안내·저장 알림 | - |
+| `.planning/epics/order-excel-courier-converter/impl/TASK-1.md` | 신규 | 이 문서 | - |
+
+## 3. 커밋 로드맵
+
+| batch | 커밋 | 파일 | 검증 |
+|---|---|---|---|
+| 1 | feat(web): 엑셀 읽기·변환·내려받기·열 맞춤 저장을 채운다 | lib 넷 + 단위 시험 셋 | 래퍼 `--only` 로 단위 시험 셋, tsc |
+| 2 | feat(web): 두 변환 화면의 상태별 패널을 그린다 | `ConvertScreen.tsx`·`components/convert/**` | 래퍼 전체, ui_lint, seo_static, 인수 시험, web_shot |
+
+## 4. 검증 매핑
+
+| V | 확인 방법 |
+|---|---|
+| V1 | `tc_runners` web-acceptance(빌드 + 에뮬레이터 + vitest acceptance) 리포트에서 TC-001·002·003·004·007·008·009 |
+| V2 | `bash ~/.ai-config/scripts/ultra/gate_verify.sh --base origin/epic/order-excel-courier-converter` green, 단위 시험 이름 확인 |
+| V3 | `python3 ~/.ai-config/scripts/sdlc/ui_lint.py apps/web --stack nextjs` |
+| V4 | 빌드 뒤 `seo_static.py apps/web/out --base-url https://songjang-excel.web.app --no-faq` 에 `static_text_empty` 없음 |
+| V5 | `web_shot.py` 로 `/`·`/reverse` 375·1280 |
+| V6 | `git diff --name-only origin/epic/order-excel-courier-converter...HEAD` |
+| V7 | 운영 배포 뒤 사람(이 task 에서 돌리지 않음) |
+
+## 5. 상태 설계(batch 2)
+
+- 화면 상태: `data`(SheetData|null), `template`(이번에 올린 견본 머리글|null), `saved`(SavedMapping|null, 마운트 때 `loadMapping`), `market`·`courier`(마운트 때 저장본 값, 없으면 목록 첫 값), `mapping`(ColumnMapping|null), `fromSaved`(저장본에서 불러온 열 맞춤인지), `editing`(열 맞춤 고치기를 눌렀는지), `issue`(오류 종류·출처 파일·빠진 열), `progress`(loading 중 done/total).
+- 원본 파일을 올리면: 읽기 오류 → issue. 성공 → `matchSaved`. 견본을 이번에 안 올렸거나 견본 머리글이 저장본 견본 머리글과 같을 때만 applied → saved 상태, missing → issue(missing_columns). 그 밖은 견본이 있으면 `suggestMapping` 으로 default.
+- 견본을 올리면: 읽기 오류 → issue(출처 견본). 성공 → 원본이 있고 저장본 머리글과 같고 saved 상태면 유지, 아니면 `suggestMapping`.
+- issue 가 있으면 열 맞추기·변환 버튼을 그리지 않는다. 「파일 다시 올리기」 는 issue 를 낸 파일 칸을 다시 받는다. 원본·견본 올리기 칸은 오류 중에도 보인다(TC-007·008 이 오류 상태에서 견본을 올린다).
+
+## 6. 자가검증 기록
+
+| batch | V 대조 | graphify | revert-to-red | 테스트 |
+|---|---|---|---|---|
+| 1 | V2 충족 · 래퍼 전체 `GATE_VERIFY_RESULT=green`(tsc·eslint·vitest·build), 단위 시험 셋 이름 확인. V1(인수 시험)은 화면이 있는 batch 2 에서 돈다 | skip: 기존 export 시그니처를 바꾸지 않고 스텁 본문만 채웠다(추가 export 는 `marketVisibleTargets`·`seoulDateString`). graphify MCP 가 연결 실패 상태이기도 했다 | 판별자 둘: `convertRow` 가 값을 `Number` 로 바꾸게 틀렸더니 `convertRows` 010 보존 시험이 red, `isEncryptedWorkbook` 가 EncryptionInfo 검사를 건너뛰게 틀렸더니 EncryptionInfo 시험이 red. 둘 다 되돌려 green 확인 | - 테스트: apps/web/lib/excel/convert.test.ts ← V2 — 케이스 13개 / 경계값 2·단위 변환 3·판정 순서 3·null 빈값 5·화면 동작 0<br>- 테스트: apps/web/lib/excel/read.test.ts ← V2 — 케이스 9개 / 경계값 0·단위 변환 1·판정 순서 6·null 빈값 2·화면 동작 0<br>- 테스트: apps/web/lib/mapping-store.test.ts ← V2 — 케이스 14개 / 경계값 4·단위 변환 0·판정 순서 3·null 빈값 6·화면 동작 0 (저장·불러오기 왕복 1개는 결함 종류 밖이지만 구현 지시로 둠)<br>- 테스트 이름: 제목 36개 대조, 걸린 것 없음<br>- 케이스 판단: 시나리오 36개 = 케이스 36개, 모두 V 대응(왕복 1개만 결함 종류 밖)<br>- 주석 문체: 직역·의인화·자리 0건 |
