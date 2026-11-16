@@ -24,8 +24,10 @@ export const REPLY_MAPPING: Array<[string, string]> = [
 /**
  * 공통 머리: 정적 서버 띄우기·브라우저 띄우기·시험마다 컨텍스트 닫기와 에뮬레이터 비우기만 한다.
  * 화면 문구나 다른 task 몫 값은 여기서 견주지 않는다.
+ * 에뮬레이터 비우기는 emulator 를 켠 파일만 한다. 시험 파일은 병렬로 돌아서, 에뮬레이터를 안 쓰는 파일이
+ * 비우면 사전 등록 시험이 쓴 문서를 읽기 전에 지울 수 있다.
  */
-export function setupAcceptanceEnv(): {
+export function setupAcceptanceEnv(options: { emulator?: boolean } = {}): {
   server: () => StaticServer
   browser: () => Browser
   harness: (options?: { viewport?: { width: number; height: number } }) => Promise<Harness>
@@ -44,7 +46,7 @@ export function setupAcceptanceEnv(): {
       const harness = opened.pop()
       await harness?.context.close().catch(() => undefined)
     }
-    await clearEmulator()
+    if (options.emulator) await clearEmulator()
   }, 60_000)
 
   afterAll(async () => {

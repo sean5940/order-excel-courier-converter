@@ -23,21 +23,34 @@ export async function launchBrowser(): Promise<Browser> {
   return chromium.launch({ headless: true })
 }
 
-/** GA4 수집 요청 하나를 이벤트 목록으로 푼다. 본문이 있으면 줄마다 이벤트 하나이고 URL 질의가 공통 값이다 */
+const isEventParam = (name: string) => name.startsWith('ep.') || name.startsWith('epn.')
+
+function pickEventParams(params: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(params).filter(([name]) => isEventParam(name)))
+}
+
+/**
+ * GA4 수집 요청 하나를 이벤트 목록으로 푼다.
+ * - URL 질의에 en 이 있으면 그것이 이벤트 하나이고 URL 의 ep.·epn. 은 그 이벤트 몫이다.
+ * - 본문은 줄마다 이벤트 하나다. URL 에 en 이 없으면 URL 의 ep.·epn. 을 모든 본문 이벤트의 공통 값으로 본다.
+ */
 export function parseCollect(url: string, body: string): CollectedEvent[] {
-  const common = Object.fromEntries(new URL(url).searchParams.entries())
-  const lines = body.split('\n').map((line) => line.trim()).filter((line) => line.length > 0)
-  const chunks = lines.length > 0 ? lines.map((line) => ({ ...common, ...Object.fromEntries(new URLSearchParams(line).entries()) })) : [common]
+  const query = Object.fromEntries(new URL(url).searchParams.entries())
+  const lines = body
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .map((line) => Object.fromEntries(new URLSearchParams(line).entries()))
   const at = Date.now()
-  return chunks
-    .filter((params) => typeof params.en === 'string')
-    .map((params) => {
-      const picked: Record<string, string> = {}
-      for (const [key, value] of Object.entries(params)) {
-        if (key.startsWith('ep.') || key.startsWith('epn.')) picked[key] = value
-      }
-      return { name: params.en, params: picked, at }
-    })
+  const events: CollectedEvent[] = []
+  const urlHasEvent = typeof query.en === 'string'
+  if (urlHasEvent) events.push({ name: query.en, params: pickEventParams(query), at })
+  const shared = urlHasEvent ? {} : pickEventParams(query)
+  for (const line of lines) {
+    if (typeof line.en !== 'string') continue
+    events.push({ name: line.en, params: { ...shared, ...pickEventParams(line) }, at })
+  }
+  return events
 }
 
 function recordRequest(recorder: Recorder, request: Request) {
@@ -66,7 +79,8 @@ export async function newHarness(
     const body = request.postData() ?? ''
     recorder.rawCollects.push(`${request.url()}\n${body}`)
     recorder.events.push(...parseCollect(request.url(), body))
-    await route.fulfill({ status: 204, body: '' })
+    // 페이지·컨텍스트를 닫는 사이에 온 요청은 응답할 대상이 없다. 그 거부가 처리되지 않은 오류로 남지 않게 삼킨다
+    await route.fulfill({ status: 204, body: '' }).catch(() => undefined)
   })
   context.on('request', (request) => recordRequest(recorder, request))
   return { context, recorder }

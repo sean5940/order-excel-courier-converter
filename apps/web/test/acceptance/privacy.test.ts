@@ -27,7 +27,7 @@ describe('셀 값과 이벤트 매개변수', () => {
       await gotoPath(page, env.server().baseUrl, '/')
       await acceptConsent(page)
 
-      const order = orderFile('TC004', 20)
+      const order = orderFile('TC004', 20, { hyphen: true })
       await expectDownloads(await convertOrderNew(page, { order: order.file, template: courierTemplateFile() }), 1)
 
       await gotoPath(page, env.server().baseUrl, '/reverse')

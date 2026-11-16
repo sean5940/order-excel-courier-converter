@@ -21,7 +21,7 @@ import {
   waitUntil,
 } from './support/ui'
 
-const env = setupAcceptanceEnv()
+const env = setupAcceptanceEnv({ emulator: true })
 
 const COMMIT_URL = /documents:commit/
 
@@ -94,6 +94,7 @@ describe('UX-order-excel-courier-converter-03 가격 안내·사전 등록', () 
       await expectText(page, key('03', 'network_error'), '보내지 못했어요. 연결을 확인하고 다시 보내 주세요.')
       await expectVisible(page, key('03', 'retry_button'))
       expect(await inputValueOf(page, key('03', 'email_input')), '연결 실패 뒤 입력란 값').toBe('tc006@example.com')
+      await sleep(2_000)
       expect(await listDocuments('preregistrations'), '연결 실패 뒤 에뮬레이터 문서').toEqual([])
       expect(submits(), '연결 실패 뒤 preregister_submit 수').toBe(0)
 

@@ -76,13 +76,26 @@ superseded-by: null
 - 리스크 2. GA4 수집 요청이 배치로 늦게 나갈 수 있다. 대응: 기대 이벤트는 15초까지 기다리고(test-plan 1절), 「0건」 판정은 앞 이벤트를 받은 뒤 3초 더 기다린다.
 - 리스크 3. TC-009 는 `context.clock.install` 로 시계를 2026-12-01 10:00 KST 에 두고 `setSystemTime` 으로 옮긴다. 페이지는 단계마다 새로 연다(같은 컨텍스트라 localStorage 와 동의가 이어진다).
 - 리스크 4. 시험이 인터넷의 gtag.js 를 받는다(test-plan 4절). 네트워크가 없으면 이벤트 단언이 실패한다.
-- 트레이드오프. 공통 머리에는 서버·브라우저·컨텍스트 정리·에뮬레이터 비우기만 둔다. 동의 수락은 각 TC 본문이 한다(TC-007·008 은 배너가 가리지 않게 있으면 누르고 없어도 넘어간다).
+- 트레이드오프. 공통 머리에는 서버·브라우저·컨텍스트 정리·에뮬레이터 비우기(사전 등록 파일만)만 둔다. 동의 수락은 각 TC 본문이 한다(TC-007·008 은 배너가 가리지 않게 있으면 누르고 없어도 넘어간다).
 
 ## 6. 자가검증 기록
 
 | batch | V 대조 | graphify | revert-to-red | 테스트 |
 |---|---|---|---|---|
 | 1 | V1 충족 · integration: `npm run build:acceptance` 성공 뒤 `npm run test:acceptance`(에뮬레이터 안) 리포트에 `numTotalTests` 9·`numFailedTests` 9·`numPassedTests` 0·`numPendingTests` 0·`numTodoTests` 0, title 이 `TC-order-excel-courier-converter-001`~`009` 로 시작하는 시험이 하나씩, failureMessages 아홉 모두 `AssertionError` 로 시작(시간 초과·import 오류·ENOENT 없음). V2 충족 · static·unit: 게이트 래퍼 `GATE_VERIFY_RESULT=green checks=5`(npm ci·tsc·eslint·단위 vitest·build). V3 충족 · static: `node test/acceptance/fixtures/make-encrypted.mjs` 두 번 실행 모두 종료 0(스크립트가 쓰기 전에 CFB 서명 `D0 CF 11 E0 A1 B1 1A E1`·UTF-16LE `EncryptionInfo`·`EncryptedPackage` 를 확인한다), 20480 바이트. V4 충족 · integration: TC-007 실패가 `[data-ux-key="ux.order_excel_courier_converter.01.locked_guide"] 가 화면에 보여야 한다`(첫 실행에서는 `order_upload` 단언이 먼저 걸려 D2 로 고쳤다). V5 충족(이 문서 제외) · static: diff 경로가 `apps/web/test/acceptance/` 아래 12개와 이 구현 문서 | skip: graphify MCP 연결이 닫혀 있고, 이 task 는 공용 심볼을 바꾸지 않는다(시험 경로 신규 파일뿐) | 스텁 위 red 가 곧 red-first 확인이다. 도우미 자체는 임시 탐침(`test/acceptance/zz-probe.test.ts`, 커밋 안 함)으로 확인: 가짜 화면에서 선택·두 꼴의 올리기·열 맞추기 두 행 통과, 내려받기 기록 통과, GA4 수집 해석(단건 URL·배치 본문) 통과. 탐침 파일은 `git rm -f` 로 지웠다 | 테스트: `apps/web/test/acceptance/order-to-courier.test.ts` ← V1·V4 — 케이스 5개(TC-001·003·007·008·009) / 경계값 1(TC-009 7일 경계)·단위 변환 1(TC-001 전화번호 문자열 셀)·판정 순서 2(TC-008 오류 원인 셋, TC-009 당일·다음 날)·null 빈값 1(TC-008 빈 파일)·화면 동작 5<br>테스트: `apps/web/test/acceptance/invoice-to-market.test.ts` ← V1 — 케이스 1개(TC-002) / 화면 동작 1<br>테스트: `apps/web/test/acceptance/privacy.test.ts` ← V1 — 케이스 1개(TC-004) / 화면 동작 1<br>테스트: `apps/web/test/acceptance/pricing.test.ts` ← V1 — 케이스 2개(TC-005·006) / 판정 순서 1(TC-006 형식 오류→연결 실패→다시 보내기)·화면 동작 2<br>테스트 이름: 아홉 모두 context 2절 TC 제목을 그대로 옮겼다<br>주석 문체: 직역·의인화 0건 |
+
+### 리뷰 반영(자율 리뷰 1회)
+
+code-reviewer subagent 의 지적과 처리:
+
+- 반영. GA4 배치 요청 해석: URL 질의에 `en` 이 있으면 그 이벤트를 따로 세고 URL 의 `ep.`·`epn.` 은 그 이벤트 몫으로만 둔다(`support/browser.ts` `parseCollect`). 탐침으로 URL+본문 두 이벤트, URL 공통 값이 본문 이벤트에 들어가는 꼴을 확인했다.
+- 반영. TC-001·003·008·009 의 입력 연락처를 숫자만(`01040010001` 꼴)으로 바꿨다. 하이픈이 있으면 구현이 숫자로 읽어도 앞자리 0 이 안 사라져 TC-001 단언이 약했다. TC-004 표지만 하이픈 꼴(`010-4004-0001`)이다.
+- 반영. 에뮬레이터 비우기를 `pricing.test.ts` 만 하게 했다. 시험 파일이 병렬로 돌아 다른 파일의 `afterEach` 가 TC-006 문서를 읽기 전에 지울 수 있었다.
+- 반영. 열 맞추기 행 찾기에 「행 감싸개 없이 칩과 선택 상자가 나란히 놓인 꼴」 경로를 더하고, 선택 상자 안 글자는 늘 빼도록 고쳤다. 탐침으로 두 배치 모두 확인했다.
+- 반영. GA4 가로채기의 `route.fulfill` 거부를 삼킨다(닫힌 페이지에 응답할 때). 주소 열기는 `networkidle` 까지 기다려 수화 전 올리기를 피한다. 「내려받기 없음」 기준 개수는 견본 올리기 앞에서 센다. `expectEvent` 는 기대 개수에 닿은 뒤 1초 더 본다. TC-006 2단계도 2초 기다린 뒤 0건을 본다. TC-003 은 첫 변환 뒤 1초 두고 탭을 닫는다. TC-009 4단계는 이미 맞춘 열(받는분주소)을 다른 원본 열로 바꾼다.
+- 반영 안 함. 「describe 로 감싸 시험 이름이 TC-ID 로 시작하지 않는다」: 하네스 `scripts/sdlc/vitest_report.py` 는 TC-ID 를 leaf `title` 에서 읽는다(`fr.tc_of(t.leaf)`). 리포트 title 아홉이 모두 TC-ID 로 시작한다.
+- 반영 안 함. 「V5 에 구현 문서 경로가 걸린다」: QA 역할 규칙이 이 task 의 구현 문서 한 경로를 task 소유로 본다. 앱 쪽 경로는 모두 `apps/web/test/acceptance/` 아래다.
+- 반영 뒤 다시 확인: `npm run test:acceptance` 리포트 `numTotalTests` 9·`numFailedTests` 9, failureMessages 아홉 모두 `AssertionError` 로 시작, TC-007 은 `locked_guide` 단언에서 실패. tsc·eslint 0.
 
 ## N. Notes
 

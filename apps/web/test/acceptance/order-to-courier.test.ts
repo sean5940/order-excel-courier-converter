@@ -50,8 +50,9 @@ const ENCRYPTED_FIXTURE = fileURLToPath(new URL('./fixtures/encrypted-smartstore
 async function expectNoConversion(page: Page, downloads: Download[]) {
   await expectNotVisible(page, key('01', 'mapping_panel'))
   await expectNotVisible(page, key('01', 'convert_button'))
+  const before = downloads.length
   await uploadTo(page, key('01', 'template_upload'), courierTemplateFile())
-  await expectNoDownloadFor(downloads, 5_000)
+  await expectNoDownloadFor(downloads, before, 5_000)
 }
 
 describe('UX-order-excel-courier-converter-01 주문을 택배 양식으로', () => {
@@ -109,6 +110,8 @@ describe('UX-order-excel-courier-converter-01 주문을 택배 양식으로', ()
       await acceptConsent(first)
       const firstDownloads = await convertOrderNew(first, { order: orderFile('TC003', 20).file, template: courierTemplateFile() })
       await expectDownloads(firstDownloads, 1)
+      // 열 맞춤 저장이 내려받기보다 늦게 끝날 수 있어 탭을 닫기 전에 잠깐 둔다
+      await sleep(1_000)
       await first.close()
 
       const page = await context.newPage()
@@ -257,7 +260,8 @@ describe('UX-order-excel-courier-converter-01 주문을 택배 양식으로', ()
       const downloads4 = trackDownloads(page4)
       await uploadTo(page4, key('01', 'order_upload'), order)
       await clickKey(page4, key('01', 'edit_mapping'))
-      await chooseMapping(page4, key('01', 'mapping_panel'), '품목명', '상품명')
+      // 이미 맞춘 열 하나(받는분주소 ← 배송지주소)를 다른 원본 열로 바꾼다
+      await chooseMapping(page4, key('01', 'mapping_panel'), '받는분주소', '상품명')
       await clickKey(page4, key('01', 'convert_button'))
       await expectDownloads(downloads4, 1)
       await expectEvent(recorder, 'convert_complete', { 'ep.mapping_source': 'new' }, 2)

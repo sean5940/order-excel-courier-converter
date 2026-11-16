@@ -274,6 +274,7 @@ export async function selectedLabel(page: Page, selector: string): Promise<strin
 /**
  * 열 맞추기 패널에서 대상 열 이름(target) 행의 선택 상자에 원본 열(source)을 고른다.
  * 행은 선택 상자 하나만 품은 가장 큰 조상이고, 그 안의 선택 상자 밖 글자 가운데 target 과 같은 것이 있어야 한다.
+ * 행 감싸개가 없으면 target 글자 뒤의 첫 선택 상자를 쓴다.
  * 원본 열 option 은 글자가 source 와 같거나 「열 문자 + 공백 + source」 꼴이다.
  */
 export async function chooseMapping(page: Page, panelSelector: string, target: string, source: string): Promise<void> {
@@ -283,38 +284,46 @@ export async function chooseMapping(page: Page, panelSelector: string, target: s
   try {
     found = await panel.evaluate(
       (root, args) => {
-        const controls = Array.from(root.querySelectorAll('select, [role="combobox"]'))
-        const ownTexts = (container: Element): string[] => {
-          const texts: string[] = []
+        const CONTROL = 'select, [role="combobox"]'
+        const controls = Array.from(root.querySelectorAll(CONTROL))
+        // 선택 상자(와 그 목록) 안 글자는 원본 열 이름이라 대상 열 이름 찾기에서 늘 뺀다
+        const outsideTextNodes = (container: Element): Text[] => {
+          const nodes: Text[] = []
           const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT)
           let node = walker.nextNode()
           while (node) {
-            const parent = node.parentElement
-            const insideControl = parent?.closest('select, [role="combobox"], [role="listbox"]')
-            if (!insideControl || !container.contains(insideControl) || insideControl === container) {
-              const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim()
-              if (text) texts.push(text)
-            }
+            const inside = node.parentElement?.closest(`${CONTROL}, [role="listbox"]`)
+            if (!inside || !root.contains(inside)) nodes.push(node as Text)
             node = walker.nextNode()
           }
-          return texts
+          return nodes
         }
+        const isTarget = (node: Text) => (node.textContent ?? '').replace(/\s+/g, ' ').trim() === args.target
         const matchesSource = (text: string) => {
           const t = text.replace(/\s+/g, ' ').trim()
           return t === args.source || t.endsWith(` ${args.source}`)
         }
-        for (let i = 0; i < controls.length; i += 1) {
+        const describe = (i: number) => {
           const control = controls[i]
-          let row: Element = control
-          while (row.parentElement && row.parentElement !== root && row.parentElement.querySelectorAll('select, [role="combobox"]').length === 1) {
-            row = row.parentElement
-          }
-          if (!ownTexts(row).includes(args.target)) continue
           if (control instanceof HTMLSelectElement) {
             const option = Array.from(control.options).find((o) => matchesSource(o.textContent ?? '') || o.value === args.source)
             return { index: i, kind: 'select' as const, value: option ? option.value : null, optionText: option?.textContent ?? null }
           }
           return { index: i, kind: 'combobox' as const, value: null, optionText: null }
+        }
+        // 1차: 선택 상자 하나만 품은 가장 큰 조상을 행으로 보고 그 안에 대상 열 이름 글자가 있는지 본다
+        for (let i = 0; i < controls.length; i += 1) {
+          let row: Element = controls[i]
+          while (row.parentElement && row.parentElement !== root && row.parentElement.querySelectorAll(CONTROL).length === 1) {
+            row = row.parentElement
+          }
+          if (row !== controls[i] && outsideTextNodes(row).some(isTarget)) return describe(i)
+        }
+        // 2차: 행 감싸개 없이 칩과 선택 상자가 나란히 놓였으면 대상 열 이름 글자 바로 뒤의 첫 선택 상자를 쓴다
+        const label = outsideTextNodes(root).find(isTarget)
+        if (label) {
+          const next = controls.findIndex((control) => Boolean(label.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING))
+          if (next >= 0) return describe(next)
         }
         return null
       },
@@ -364,9 +373,11 @@ export async function expectDownloads(downloads: Download[], count: number, time
   expect(actual, '내려받기 수').toBe(count)
 }
 
-/** ms 동안 download 이벤트가 하나도 없다 */
-export async function expectNoDownloadFor(downloads: Download[], ms = 5_000): Promise<void> {
-  const before = downloads.length
+/**
+ * ms 동안 download 이벤트가 하나도 없다. before 는 견줄 기준 개수다.
+ * 내려받기를 부를 수 있는 동작(견본 올리기 등) 앞에서 센 값을 넘겨야 그 사이에 난 내려받기를 놓치지 않는다.
+ */
+export async function expectNoDownloadFor(downloads: Download[], before: number, ms = 5_000): Promise<void> {
   await sleep(ms)
   expect(downloads.length - before, `${ms}ms 동안 내려받기가 없어야 한다`).toBe(0)
 }
@@ -391,7 +402,10 @@ export function eventsMatching(recorder: Recorder, name: string, params: Record<
   return eventsNamed(recorder, name).filter((event) => matches(event, params))
 }
 
-/** 이름과 매개변수가 맞는 수집 기록이 기다린 뒤 정확히 count 건이다(test-plan 1절: 15초 안) */
+/**
+ * 이름과 매개변수가 맞는 수집 기록이 기다린 뒤 정확히 count 건이다(test-plan 1절: 15초 안).
+ * count 에 닿은 뒤 1초 더 기다려 늦게 온 중복 기록도 센다.
+ */
 export async function expectEvent(
   recorder: Recorder,
   name: string,
@@ -399,7 +413,9 @@ export async function expectEvent(
   count = 1,
   timeout = 15_000,
 ): Promise<CollectedEvent[]> {
-  const found = await waitUntil(() => eventsMatching(recorder, name, params), (v) => v.length >= count, timeout)
+  const reached = await waitUntil(() => eventsMatching(recorder, name, params), (v) => v.length >= count, timeout)
+  if (reached.length >= count) await sleep(1_000)
+  const found = eventsMatching(recorder, name, params)
   expect(
     found.length,
     `${name} ${JSON.stringify(params)} 수집 기록 수. 같은 이름 기록: ${JSON.stringify(eventsNamed(recorder, name).map((e) => e.params))}`,
@@ -429,7 +445,8 @@ export async function progressSeen(page: Page): Promise<boolean> {
 export async function gotoPath(page: Page, baseUrl: string, path: string): Promise<void> {
   let error = ''
   try {
-    await page.goto(`${baseUrl}${path}`, { waitUntil: 'load', timeout: 30_000 })
+    // 네트워크가 잠잠해질 때까지 기다려 앱 스크립트가 붙은(수화된) 뒤에 조작한다. 수화 전에 올린 파일은 change 이벤트가 사라질 수 있다
+    await page.goto(`${baseUrl}${path}`, { waitUntil: 'networkidle', timeout: 30_000 })
   } catch (e) {
     error = String(e)
   }
