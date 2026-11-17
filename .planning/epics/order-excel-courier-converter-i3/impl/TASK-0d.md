@@ -261,6 +261,12 @@ batch 를 끝낸 워커가 여기에 옮겨 적는다. 채팅으로만 보고하
 - TC-009: 제목 요소를 「자식이 없는 요소」 대신 「같은 글자인 자식이 없는 가장 깊은 요소」 로 찾는다. 글자 일부를 `span` 으로 감싼 마크업도 원문 「글자가 정확히 … 인 요소」 를 채운다(`i3-og.test.ts`).
 - TC-001 품목명 지적은 원문과 다를 수 있는 계획 쪽 문제라 시험을 바꾸지 않고 미결 사안 표에 올렸다.
 
+### Refs 고침 (2026-11-18)
+
+- 검증이 `refs_missing`·`refs_unqualified` 로 막았다. 앞 커밋과 PR 본문이 짧은 꼴 `Refs: TASK-0d` 만 적어서다.
+- 시험 코드는 바꾸지 않고 이 기록을 담은 커밋 하나를 더했다. 그 커밋의 마지막 문단(Co-Authored-By 와 같은 문단)에 긴 꼴 `Refs: TASK-order-excel-courier-converter-i3-0d` 를 둔다.
+- 3절 로드맵의 「메시지 끝에 `Refs: TASK-0d`」 는 계획 당시 글이라 그대로 두고 이 소절이 고친 사실을 적는다.
+
 ## N. Notes
 
 - 입력 사본: `context/TASK-0d.md`(test-plan 1·4·5절, TC 원문 001~013, CIC-0015 환경), `context/TASK-0a.md` 2절(ADR-0003 6절 시그니처), `brief.md` 4.1~4.3(Key·문구). 형식 참고로 `impl/TASK-0a.md` 를 읽었다(다른 task 의 판단은 가져오지 않았다).
