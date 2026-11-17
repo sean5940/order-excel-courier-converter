@@ -115,6 +115,15 @@ describe('suggestMapping', () => {
     ])
   })
 
+  it('견본에서 품목명 칸이 상품명 칸보다 앞서도 상품명 칸은 원본 상품명으로 추천한다', () => {
+    const mapping = suggestMapping(['상품번호', '상품명'], ['품목명', '상품명'])
+
+    expect(mapping.pairs).toEqual([
+      { target: '품목명', source: '상품명' },
+      { target: '상품명', source: '상품명' },
+    ])
+  })
+
   it('원본에 상품명 열이 없으면 품목명 칸은 같은 뜻의 다른 열로 추천한다', () => {
     const mapping = suggestMapping(['주문번호', '상품번호'], ['품목명'])
 
