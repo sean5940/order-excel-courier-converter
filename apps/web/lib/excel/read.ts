@@ -4,8 +4,11 @@ export type SheetData = { fileName: string; headers: string[]; rows: string[][] 
 export type ReadError =
   | { kind: 'not_excel' }
   | { kind: 'encrypted' }
+  | { kind: 'encrypted_unsupported' }
   | { kind: 'no_rows' }
-export type ReadResult = { ok: true; sheet: SheetData } | { ok: false; error: ReadError }
+// TASK-1 이 readTable 에서 encrypted_unsupported 를 돌려주기 시작할 때 이 좁힘을 걷는다(state.ts 의 Issue.kind 가 아직 모른다)
+type ReadFailure = Exclude<ReadError, { kind: 'encrypted_unsupported' }>
+export type ReadResult = { ok: true; sheet: SheetData } | { ok: false; error: ReadFailure }
 
 const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04]
 const CFB_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
@@ -74,7 +77,7 @@ export function parseDataFile(data: ArrayBuffer, fileName: string): ReadResult {
 }
 
 export function parseTemplateFile(data: ArrayBuffer, _fileName: string):
-  { ok: true; headers: string[] } | { ok: false; error: Exclude<ReadError, { kind: 'no_rows' }> } {
+  { ok: true; headers: string[] } | { ok: false; error: Exclude<ReadFailure, { kind: 'no_rows' }> } {
   const result = readTable(data)
   if (!result.ok) return result
   // 견본에 머리글이 하나도 없으면 오류 종류가 둘뿐이라 not_excel 로 둔다

@@ -3,6 +3,7 @@ import type { JSX } from 'react'
 import type { MetadataRoute } from 'next'
 import type * as Catalog from './catalog'
 import type * as Read from './excel/read'
+import type * as Decrypt from './excel/decrypt'
 import type * as Convert from './excel/convert'
 import type * as Download from './download'
 import type * as MappingStore from './mapping-store'
@@ -13,21 +14,30 @@ import type * as Pricing from './pricing'
 import type * as ConvertScreenModule from '../components/ConvertScreen'
 import type * as LockedFeaturesModule from '../components/LockedFeatures'
 import type * as PricingScreenModule from '../components/PricingScreen'
+import type * as PasswordPanelModule from '../components/PasswordPanel'
+import type * as MappingsScreenModule from '../components/MappingsScreen'
+import type * as MappingsRoute from '../app/mappings/page'
 import type * as ConsentBannerModule from '../components/ConsentBanner'
 import type * as SitemapRoute from '../app/sitemap'
 import type * as RobotsRoute from '../app/robots'
 import type * as LlmsRoute from '../app/llms.txt/route'
 
-// 기대 타입은 구현에서 끌어오지 않고 context/TASK-0a.md 4절(ADR-0001 6절) 사본을 손으로 옮겼다.
+// 기대 타입은 구현에서 끌어오지 않고 context/TASK-0a.md 4절(ADR-0001 6절)과 2절(ADR-0002 6절) 사본을 손으로 옮겼다.
 // 구현 시그니처가 사본과 달라지면 tsc --noEmit 이 이 파일에서 오류를 낸다.
 type Market = 'smartstore' | 'coupang' | '11st' | 'gmarket' | 'auction' | 'other'
 type Courier = 'cj' | 'epost' | 'hanjin' | 'logen' | 'lotte' | 'other'
 type Direction = 'to_courier' | 'to_market'
 type Feature = 'multi_market' | 'bundle'
 type SheetData = { fileName: string; headers: string[]; rows: string[][] }
-type ReadError = { kind: 'not_excel' } | { kind: 'encrypted' } | { kind: 'no_rows' }
-type ReadResult = { ok: true; sheet: SheetData } | { ok: false; error: ReadError }
-type TemplateResult = { ok: true; headers: string[] } | { ok: false; error: Exclude<ReadError, { kind: 'no_rows' }> }
+type ReadError = { kind: 'not_excel' } | { kind: 'encrypted' } | { kind: 'encrypted_unsupported' } | { kind: 'no_rows' }
+// ReadResult·TemplateResult 는 encrypted_unsupported 를 뺀다. TASK-1 이 read.ts 의 좁힘을 걷을 때 같이 사본으로 되돌린다.
+type ReadResult = { ok: true; sheet: SheetData } | { ok: false; error: Exclude<ReadError, { kind: 'encrypted_unsupported' }> }
+type TemplateResult = {
+  ok: true
+  headers: string[]
+} | { ok: false; error: Exclude<ReadError, { kind: 'no_rows' } | { kind: 'encrypted_unsupported' }> }
+type EncryptionKind = 'agile' | 'unsupported'
+type UnlockResult = { ok: true; data: ArrayBuffer } | { ok: false; reason: 'wrong_password' | 'unsupported' }
 type MappingPair = { target: string; source: string | null }
 type ColumnMapping = { sourceHeaders: string[]; targetHeaders: string[]; pairs: MappingPair[] }
 type SavedMapping = {
@@ -42,6 +52,20 @@ type SavedMatch =
   | { kind: 'none' }
   | { kind: 'applied'; mapping: ColumnMapping }
   | { kind: 'missing'; columns: string[] }
+type StoredMapping = { mapping: ColumnMapping; savedAt: string }
+type SavedPair = {
+  id: string
+  market: Market
+  courier: Courier
+  lastUsedAt: string
+  mappings: Partial<Record<Direction, StoredMapping>>
+}
+type MappingStoreV2 = { version: 2; pairs: SavedPair[] }
+type StoreFailure = { ok: false; reason: 'storage_unavailable' }
+type StoredMatch =
+  | { kind: 'none' }
+  | { kind: 'applied'; mapping: ColumnMapping }
+  | { kind: 'missing'; columns: string[] }
 type MappingSource = 'saved' | 'new'
 type AnalyticsEvent =
   | { name: 'upload_view'; params: { direction: Direction } }
@@ -50,6 +74,11 @@ type AnalyticsEvent =
   | { name: 'locked_feature_impression'; params: { feature: Feature } }
   | { name: 'price_view'; params: { feature: Feature } }
   | { name: 'preregister_submit'; params: { feature: Feature } }
+  | { name: 'file_locked'; params: { direction: Direction; market: Market } }
+  | { name: 'file_unlocked'; params: { direction: Direction; market: Market } }
+  | { name: 'locked_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
+  | { name: 'pair_add'; params: { market: Market; courier: Courier } }
+  | { name: 'multi_market_preregister'; params: { feature: 'multi_market' } }
 type ConsentState = 'unknown' | 'granted' | 'denied'
 type PreregisterResult = { ok: true } | { ok: false; reason: 'invalid_email' | 'network' }
 
@@ -64,6 +93,15 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<typeof Catalog.COURIER_LABELS>().toEqualTypeOf<Record<Courier, string>>()
     expectTypeOf<Catalog.Direction>().toEqualTypeOf<Direction>()
     expectTypeOf<Catalog.Feature>().toEqualTypeOf<Feature>()
+    expectTypeOf<typeof Catalog.pairLabel>().toEqualTypeOf<(market: Market, courier: Courier) => string>()
+
+    // excel/decrypt
+    expectTypeOf<Decrypt.EncryptionKind>().toEqualTypeOf<EncryptionKind>()
+    expectTypeOf<typeof Decrypt.encryptionKind>().toEqualTypeOf<(data: ArrayBuffer) => EncryptionKind | null>()
+    expectTypeOf<Decrypt.UnlockResult>().toEqualTypeOf<UnlockResult>()
+    expectTypeOf<typeof Decrypt.unlockWorkbook>().toEqualTypeOf<
+      (data: ArrayBuffer, password: string, opts?: { subtle?: SubtleCrypto }) => Promise<UnlockResult>
+    >()
 
     // excel/read
     expectTypeOf<Read.SheetData>().toEqualTypeOf<SheetData>()
@@ -100,6 +138,37 @@ describe('공개 API 시그니처', () => {
     >()
     expectTypeOf<typeof MappingStore.FIRST_CONVERT_KEY>().toEqualTypeOf<'oecc.first_convert.v1'>()
     expectTypeOf<typeof MappingStore.recordConvert>().toEqualTypeOf<(now: Date, storage?: Storage) => { isRepeatWithin7Days: boolean }>()
+    expectTypeOf<typeof MappingStore.MAPPING_STORE_KEY>().toEqualTypeOf<'oecc.mappings.v2'>()
+    expectTypeOf<MappingStore.StoredMapping>().toEqualTypeOf<StoredMapping>()
+    expectTypeOf<MappingStore.SavedPair>().toEqualTypeOf<SavedPair>()
+    expectTypeOf<MappingStore.MappingStoreV2>().toEqualTypeOf<MappingStoreV2>()
+    expectTypeOf<MappingStore.StoreFailure>().toEqualTypeOf<StoreFailure>()
+    expectTypeOf<typeof MappingStore.pairId>().toEqualTypeOf<(market: Market, courier: Courier) => string>()
+    expectTypeOf<typeof MappingStore.loadStore>().toEqualTypeOf<
+      (storage?: Storage) => { ok: true; store: MappingStoreV2 } | StoreFailure
+    >()
+    expectTypeOf<typeof MappingStore.listPairs>().toEqualTypeOf<(store: MappingStoreV2) => SavedPair[]>()
+    expectTypeOf<typeof MappingStore.getStoredMapping>().toEqualTypeOf<
+      (store: MappingStoreV2, id: string, direction: Direction) => StoredMapping | null
+    >()
+    expectTypeOf<typeof MappingStore.savePairMapping>().toEqualTypeOf<
+      (market: Market, courier: Courier, direction: Direction, mapping: ColumnMapping, now: Date, storage?: Storage)
+        => { ok: true; store: MappingStoreV2; pairAdded: boolean } | StoreFailure
+    >()
+    expectTypeOf<typeof MappingStore.updatePairMapping>().toEqualTypeOf<
+      (id: string, direction: Direction, pairs: MappingPair[], storage?: Storage)
+        => { ok: true; store: MappingStoreV2 } | StoreFailure | { ok: false; reason: 'not_found' }
+    >()
+    expectTypeOf<typeof MappingStore.deletePairMapping>().toEqualTypeOf<
+      (id: string, direction: Direction, storage?: Storage) => { ok: true; store: MappingStoreV2 } | StoreFailure
+    >()
+    expectTypeOf<MappingStore.StoredMatch>().toEqualTypeOf<StoredMatch>()
+    expectTypeOf<typeof MappingStore.matchStored>().toEqualTypeOf<
+      (stored: StoredMapping | null, sourceHeaders: string[]) => StoredMatch
+    >()
+    expectTypeOf<typeof MappingStore.LOCKED_DAY_KEY>().toEqualTypeOf<'oecc.locked_day.v1'>()
+    expectTypeOf<typeof MappingStore.recordLocked>().toEqualTypeOf<(now: Date, storage?: Storage) => void>()
+    expectTypeOf<typeof MappingStore.isLockedDay>().toEqualTypeOf<(now: Date, storage?: Storage) => boolean>()
 
     // analytics
     expectTypeOf<typeof Analytics.ALLOWED_PARAM_KEYS>().toEqualTypeOf<
@@ -138,6 +207,13 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<ReturnType<typeof LockedFeaturesModule.LockedFeatures>>().toEqualTypeOf<JSX.Element>()
     expectTypeOf<Parameters<typeof PricingScreenModule.PricingScreen>>().toEqualTypeOf<[]>()
     expectTypeOf<ReturnType<typeof PricingScreenModule.PricingScreen>>().toEqualTypeOf<JSX.Element>()
+    expectTypeOf<Parameters<typeof PasswordPanelModule.PasswordPanel>>().toEqualTypeOf<
+      [props: { direction: Direction; status: 'idle' | 'opening' | 'wrong'; onUnlock: (password: string) => void; onReupload: () => void }]
+    >()
+    expectTypeOf<ReturnType<typeof PasswordPanelModule.PasswordPanel>>().toEqualTypeOf<JSX.Element>()
+    expectTypeOf<Parameters<typeof MappingsScreenModule.MappingsScreen>>().toEqualTypeOf<[]>()
+    expectTypeOf<ReturnType<typeof MappingsScreenModule.MappingsScreen>>().toEqualTypeOf<JSX.Element>()
+    expectTypeOf<typeof MappingsRoute.default>().toEqualTypeOf<() => JSX.Element>()
     expectTypeOf<Parameters<typeof ConsentBannerModule.ConsentBanner>>().toEqualTypeOf<[]>()
     expectTypeOf<ReturnType<typeof ConsentBannerModule.ConsentBanner>>().toEqualTypeOf<JSX.Element | null>()
 
