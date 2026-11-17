@@ -9,7 +9,7 @@ service cloud.firestore {
                     && request.resource.data.email is string
                     && request.resource.data.email.size() <= 254
                     && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+$')
-                    && request.resource.data.feature in ['multi_market', 'bundle']
+                    && request.resource.data.feature in ['multi_market', 'bundle', 'preset_mapping']
                     && request.resource.data.createdAt == request.time;
       allow read, update, delete: if false;
     }
