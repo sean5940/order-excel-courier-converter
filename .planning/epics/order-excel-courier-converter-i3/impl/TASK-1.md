@@ -167,6 +167,18 @@ batch 를 끝낸 워커가 여기에 옮겨 적는다. 채팅으로만 보고하
 | 9 | V1 unit 층(`decideImport` 세 갈래와 이벤트 순서, `showsTransfer` 저장 공간 막힘이면 패널 숨김) 충족 · unit apps/web/components/mappings/transfer.test.ts·apps/web/components/mappings/state.test.ts(래퍼 `--only` green, `--only` 없는 전체 래퍼 green). V1 integration 층은 batch 10 뒤 메인 세션 몫 | skip: `showsTransfer`·`decideImport` 는 새 export 라 호출하는 곳이 아직 없고 기존 심볼 시그니처는 그대로, 그래프 MCP 연결 실패 | `showsTransfer` 를 `state.view !== 'error'` 로 바꾸고 `decideImport` 저장 실패 갈래가 `mapping_import`(invalid) 를 내게 바꾸면 「저장본을 읽기 전에는 열 맞춤 파일 패널이 숨는다」·「꼴은 맞는데 저장 공간 쓰기가 막히면…」 두 시험 red, 원복 후 green | - 테스트: apps/web/components/mappings/transfer.test.ts ← V1 — 케이스 4개 / 경계값 0·단위 변환 0·판정 순서 2·null 빈값 0·화면 동작 2 (오류·저장 실패 갈래의 kind 는 화면 동작, 성공 이벤트 순서와 저장 실패 때 이벤트 없음은 판정 순서)<br>- 테스트: apps/web/components/mappings/state.test.ts ← V1 — 케이스 3개 / 경계값 0·단위 변환 0·판정 순서 0·null 빈값 0·화면 동작 3<br>- 테스트 이름: 제목 7개 대조, 걸린 것 없음<br>- 케이스 판단: 시나리오 7개 = 케이스 7개, 모두 V·결함 종류 대응. 들여온 뒤 저장본 케이스는 이벤트 케이스와 결과가 달라(목록을 새로 그릴 저장본) 나눈 채 둠<br>- 주석 문체: 직역·의인화·자리 0건 |
 | 10 | V4 `MappingTransfer.tsx` Grep 0줄 충족 · static(Grep 도구, 주석 포함, 네 파일 모두 0줄. 같은 경로 묶음에서 `exportAllMappings` 를 대조군으로 찾아 3개 파일이 잡히는 것을 확인). V5 충족 · static `python3 ~/.ai-config/scripts/sdlc/ui_lint.py apps/web --stack nextjs` 종료 코드 0(출력 없음). V7 충족 · static `git diff --name-only origin/epic/order-excel-courier-converter-i3...HEAD` 와 작업 트리 변경이 2절 22개와 이 문서뿐이고 금지 경로 없음. V3 게이트 충족 · `--only` 없는 전체 래퍼 green(tsc·eslint·vitest·build). V1(TC-002·003·004·005·006·011·013)·V2·V6 integration 은 미실행 — 인수 시험은 래퍼 밖이라 메인 세션 몫(not-yet). V6 `web_shot.py` 촬영은 메인 몫이라 이 batch 에서 안 돌림 | skip: `MappingTransfer` props 불변(스텁 본문만 채움), `MAPPINGS_COPY` 에 칸만 더함(기존 칸 불변), `MappingsScreen` export 불변. 그래프 MCP 연결 실패 | 안 돌림: 이 batch 는 새 판정이 없고 batch 9 의 `decideImport`·`showsTransfer` 와 batch 7 의 `shouldTrackOffer` 를 JSX·이벤트 호출에 붙이기만 한다. 그 함수들의 revert-to-red 는 batch 7·9 행에 있다 | - 테스트: 미작성 — 들여오기 세 갈래·이벤트 순서·패널 숨김·알림 한 번 판정은 batch 7·9 에서 `decideImport`·`showsTransfer`·`shouldTrackOffer` 로 뽑아 unit 으로 확인했고, 이 batch 는 그 결과를 JSX 분기와 `track` 호출에 그대로 쓴다. 렌더 시험 환경이 없고(의존성 추가 금지) 실제 흐름은 인수 TC-002·003·004·005·011 이 integration 으로 본다<br>- 테스트 이름: 해당 없음(새 제목 0개)<br>- 케이스 판단: 새 케이스 0개<br>- 주석 문체: 직역·의인화·자리 0건 |
 
+### 메인 세션 마지막 확인 (2026-11-18, HEAD 837881c)
+
+- V3: `--only` 없는 게이트 래퍼가 `GATE_VERIFY_RESULT=green checks=5` 이다(tsc·eslint·vitest·build).
+- V4: Grep 0줄. V5: `ui_lint.py apps/web --stack nextjs` 종료 코드 0. V7: 바뀐 파일은 2절 22개와 이 문서뿐이다.
+- V6: `web_shot.py --out .shots/TASK-1 / /reverse /mappings` 가 `WEB_SHOT_RESULT=ok shots=9` 이다. 375·1280·375 다크 모두 scrollWidth 가 폭과 같고 콘솔 오류 0이다. `/mappings` 빈 상태에 「열 맞춤 파일 들여오기」 버튼이 보이는 것을 촬영본으로 확인했다.
+- V1·V2: `npm run test:acceptance` 는 `firebase emulators:exec` 가 「Port 8080 is not open… port taken」 으로 두 번 모두 에뮬레이터를 띄우지 못했다. 4400·4500 포트도 차 있어 앞 세션의 에뮬레이터 묶음이 남은 것으로 본다(`lsof`·`curl` 은 권한 밖이라 확인하지 못했다). 그래서 `npx vitest run test/acceptance` 로 직접 돌렸고 32건 가운데 26건이 passed 다.
+- red 6건의 출처:
+  - TC-i3-001: 5단계 `i3-export.test.ts:128` 에서 품목명이 `source: "상품명"` 이다. 1~4단계는 통과했다. 시험은 테스트 계획 원문(「네 짝(+ 품목명 `source: null`)」)과 같은데, 01 화면의 자동 제안(`lib/excel/**`, 이 task 범위 밖)이 품목명 ← 상품명을 미리 채운다. 계획을 바꿀지 앱 동작을 바꿀지는 사람이 정한다(판정 요약 미결 사안).
+  - TC-i3-008·009: Open Graph 는 TASK-2 몫이고 이 task V1 에 없다.
+  - TC-006·TC-i2-011·TC-i3-013: 셋 다 사전 등록 Firestore 쓰기에서 멈췄다. 이 task 가 손대지 않은 TC-006 에서 `listDocuments` 가 null 이라 8080 이 Firestore 에뮬레이터로 응답하지 않는다. 그래서 환경 탓으로 판정했다. TC-i3-013 은 그 앞 단계(열 맞춤 파일 내려받기)까지는 지나갔다.
+- 그 밖의 V1 TC(i3-002·003·004·005·006·007·010·011·012)와 V2 TC(001·002·003·004·005·008·009, i2-001~010)는 모두 passed 다.
+
 ## N. Notes
 
 - 화면 문구·상태는 brief 4.1~4.3, UXDR-0004 는 4.6, DESIGN.md 는 4.7 이다. 파일 꼴·꼴 검사·합치기·이벤트는 `context/TASK-1.md` 2절·3절(ADR-0003, analytics-spec 사본), TC 원문은 같은 파일 4절이다.
