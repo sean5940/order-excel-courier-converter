@@ -15,6 +15,8 @@ export type CompletionInput = {
   importDay: boolean
   // 이번 저장으로 짝이 새로 생겼는가
   pairAdded: boolean
+  // 이 브라우저가 오늘 견본 매핑 안내를 본 적이 있는가(isOfferDay 결과)
+  offerDay: boolean
 }
 
 /** 변환을 마친 뒤 보낼 이벤트를 보내는 순서대로 돌려준다. mapping_export_offer 는 ConvertScreen 이 결과 패널을 그린 뒤 따로 보낸다 */
@@ -25,6 +27,7 @@ export function completionEvents(input: CompletionInput): AnalyticsEvent[] {
   if (input.repeatWithin7Days && mappingSource === 'saved') events.push({ name: 'repeat_convert', params: conversion })
   if (input.lockedDay) events.push({ name: 'locked_convert', params: conversion })
   if (mappingSource === 'saved' && input.importDay) events.push({ name: 'import_convert', params: conversion })
+  if (mappingSource === 'new' && input.offerDay) events.push({ name: 'offer_convert', params: conversion })
   if (input.pairAdded) events.push({ name: 'pair_add', params: { market, courier } })
   return events
 }

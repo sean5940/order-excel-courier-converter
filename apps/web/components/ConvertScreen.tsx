@@ -10,7 +10,7 @@ import { encryptionKind, unlockWorkbook } from '../lib/excel/decrypt'
 import { parseDataFile, readFile } from '../lib/excel/read'
 import { isImportDay, isLockedDay, listPairs, loadStore, recordConvert, recordLocked, savePairMapping } from '../lib/mapping-store'
 import { requestPersistenceOnce } from '../lib/persist'
-import { recordOffer } from '../lib/preset'
+import { isOfferDay, recordOffer } from '../lib/preset'
 import { ConvertAction } from './convert/ConvertAction'
 import { COMMON_COPY, SCREEN_COPY, uxKey } from './convert/copy'
 import { completionEvents, shouldTrackOffer } from './convert/events'
@@ -139,6 +139,7 @@ export function ConvertScreen(props: { direction: Direction }): JSX.Element {
         repeatWithin7Days: recordConvert(now).isRepeatWithin7Days,
         lockedDay: isLockedDay(now),
         importDay: isImportDay(now),
+        offerDay: isOfferDay(now),
         pairAdded: saved.ok && saved.pairAdded,
       })
       for (const event of events) track(event)
