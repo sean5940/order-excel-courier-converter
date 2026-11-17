@@ -1,5 +1,5 @@
 // 두 번째 증분 저장한 짝 인수 시험(TC-order-excel-courier-converter-i2-004·005·008·009).
-// TC 문장은 context/TASK-0d.md 3절(test-plan 2절) 원문이다. 요소는 이번 증분 Key(keyI2)로만 찾고,
+// TC 문장은 context/TASK-0d.md 3절(test-plan 2절) 원문이다. 이전 Key 는 keyI2, 다시 올린 요소는 keyI3 로만 요소를 찾고,
 // 짝은 01·02.pair_select 의 짝 이름 글자 선택지로 고른다(test-plan 1절).
 import { describe, expect, test } from 'vitest'
 import { eventsNamed } from './support/browser'
@@ -21,6 +21,7 @@ import {
   expectVisible,
   gotoPath,
   keyI2,
+  keyI3,
   readDownload,
   selectByLabel,
   trackDownloads,
@@ -76,7 +77,7 @@ describe('UX-order-excel-courier-converter-i2-01·02 저장한 짝', () => {
         ['주문번호', '주문번호'],
       ]
       for (const [target, source] of hanjinMapping) await chooseMapping(page, keyI2('01', 'mapping_panel'), target, source)
-      await clickKey(page, keyI2('01', 'convert_button'))
+      await clickKey(page, keyI3('01', 'convert_button'))
       await expectDownloads(downloads2, 1)
       const [coupangComplete] = await expectEvent(recorder, 'convert_complete', { 'ep.market': 'coupang', 'ep.courier': 'hanjin' })
       const [pairAdd] = await expectEvent(recorder, 'pair_add', { 'ep.market': 'coupang', 'ep.courier': 'hanjin' })
@@ -95,7 +96,7 @@ describe('UX-order-excel-courier-converter-i2-01·02 저장한 짝', () => {
       await expectNotVisible(page, keyI2('01', 'mapping_panel'))
       await expectNotVisible(page, keyI2('01', 'template_upload'))
       await expectNotVisible(page, keyI2('01', 'market_select'))
-      await clickKey(page, keyI2('01', 'convert_button'))
+      await clickKey(page, keyI3('01', 'convert_button'))
       await expectDownloads(downloads3, 1)
       const grid = await readDownload(downloads3[0])
       expect(grid[0]?.map((cell) => cell.v), '첫 행은 CJ대한통운 견본 머리글').toEqual(COURIER_TEMPLATE_HEADERS)
@@ -174,7 +175,7 @@ describe('UX-order-excel-courier-converter-i2-01·02 저장한 짝', () => {
       await expectTextContains(page, keyI2('02', 'saved_notice'), SAVED_NOTICE)
       await expectNotVisible(page, keyI2('02', 'mapping_panel'))
       await expectNotVisible(page, keyI2('02', 'error_panel'))
-      await clickKey(page, keyI2('02', 'convert_button'))
+      await clickKey(page, keyI3('02', 'convert_button'))
       await expectDownloads(downloads, 1)
       const grid = await readDownload(downloads[0])
       expect(grid[0]?.map((cell) => cell.v), '첫 행은 쿠팡 견본 머리글').toEqual(coupangHeaders)
@@ -224,7 +225,7 @@ describe('UX-order-excel-courier-converter-i2-01·02 저장한 짝', () => {
       await expectTextContains(page, keyI2('01', 'error_panel'), '수취인연락처')
       await expectText(page, keyI2('01', 'remap_button'), '열 맞춤 새로 정하기')
       await expectText(page, keyI2('01', 'reupload_button'), '파일 다시 올리기')
-      await expectNotVisible(page, keyI2('01', 'convert_button'))
+      await expectNotVisible(page, keyI3('01', 'convert_button'))
 
       // 3. 열 맞춤 새로 정하기: 견본을 다시 올리지 않아도 저장된 견본 머리글로 패널이 열린다
       const downloads3 = trackDownloads(page)
@@ -238,7 +239,7 @@ describe('UX-order-excel-courier-converter-i2-01·02 저장한 짝', () => {
         ['고객주문번호', '주문번호'],
       ]
       for (const [target, source] of remap) await chooseMapping(page, keyI2('01', 'mapping_panel'), target, source)
-      await clickKey(page, keyI2('01', 'convert_button'))
+      await clickKey(page, keyI3('01', 'convert_button'))
       await expectDownloads(downloads3, 1)
       const grid3 = await readDownload(downloads3[0])
       missing.rows.forEach((row, i) => expect(grid3[i + 1]?.[1]?.v, `3단계 행 ${i + 1} 받는분전화번호`).toBe(row[2]))
@@ -253,7 +254,7 @@ describe('UX-order-excel-courier-converter-i2-01·02 저장한 짝', () => {
       await expectTextContains(page, keyI2('01', 'saved_notice'), SAVED_NOTICE)
       await expectNotVisible(page, keyI2('01', 'error_panel'))
       await expectNotVisible(page, keyI2('01', 'mapping_panel'))
-      await clickKey(page, keyI2('01', 'convert_button'))
+      await clickKey(page, keyI3('01', 'convert_button'))
       await expectDownloads(downloads4, 1)
       const grid4 = await readDownload(downloads4[0])
       missing.rows.forEach((row, i) => expect(grid4[i + 1]?.[1]?.v, `4단계 행 ${i + 1} 받는분전화번호`).toBe(row[2]))
@@ -307,7 +308,7 @@ describe('UX-order-excel-courier-converter-i2-01·02 저장한 짝', () => {
       await uploadTo(page, keyI2('01', 'order_upload'), order)
       await clickKey(page, keyI2('01', 'edit_mapping'))
       await chooseMapping(page, keyI2('01', 'mapping_panel'), '받는분주소', '상품명')
-      await clickKey(page, keyI2('01', 'convert_button'))
+      await clickKey(page, keyI3('01', 'convert_button'))
       await expectDownloads(downloads4, 1)
       await expectEvent(recorder, 'convert_complete', { 'ep.mapping_source': 'new' }, 2)
       await expectNoNewEvent(recorder, 'repeat_convert', {}, 1)

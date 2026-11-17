@@ -1,10 +1,11 @@
 // 여러 TC 가 되풀이하는 동작 순서. 관측(단언)은 각 TC 가 직접 한다.
+// 이전 Key 는 keyI2, 세 번째 증분이 다시 올린 변환 버튼은 keyI3 로 찾는다.
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import type { Download, Page } from 'playwright'
 import { launchBrowser, newHarness, type Browser, type Harness } from './browser'
 import { clearEmulator } from './emulator'
 import type { FilePayload } from './excel'
-import { chooseMapping, clickKey, fillKey, keyI2, selectByLabel, trackDownloads, uploadTo } from './ui'
+import { chooseMapping, clickKey, fillKey, keyI2, keyI3, selectByLabel, trackDownloads, uploadTo } from './ui'
 import { startStaticServer, type StaticServer } from './server'
 
 /** TC-001 의 열 맞춤(대상 열 ← 원본 열) */
@@ -92,7 +93,7 @@ export async function convertOrderNew(
   for (const [target, source] of input.mapping ?? ORDER_MAPPING) {
     await chooseMapping(page, keyI2('01', 'mapping_panel'), target, source)
   }
-  await clickKey(page, keyI2('01', 'convert_button'))
+  await clickKey(page, keyI3('01', 'convert_button'))
   return downloads
 }
 
@@ -117,7 +118,7 @@ export async function convertReplyNew(
   for (const [target, source] of input.mapping ?? REPLY_MAPPING) {
     await chooseMapping(page, keyI2('02', 'mapping_panel'), target, source)
   }
-  await clickKey(page, keyI2('02', 'convert_button'))
+  await clickKey(page, keyI3('02', 'convert_button'))
   return downloads
 }
 
@@ -129,7 +130,7 @@ export async function convertOrderSaved(page: Page, order: FilePayload, pair?: s
   const downloads = trackDownloads(page)
   if (pair) await selectByLabel(page, keyI2('01', 'pair_select'), pair)
   await uploadTo(page, keyI2('01', 'order_upload'), order)
-  await clickKey(page, keyI2('01', 'convert_button'))
+  await clickKey(page, keyI3('01', 'convert_button'))
   return downloads
 }
 
