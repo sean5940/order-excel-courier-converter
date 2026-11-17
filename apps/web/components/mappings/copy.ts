@@ -1,0 +1,35 @@
+import type { Direction } from '../../lib/catalog'
+import { COMMON_COPY } from '../convert/copy'
+
+// 문구는 brief 4.3 「보이는 문구」 표 글자 그대로다
+export const MAPPINGS_COPY = {
+  backLink: '변환으로 돌아가기',
+  screenTitle: '저장한 열 맞춤',
+  storageNote: '열 맞춤은 이 브라우저에만 저장돼요. 다른 브라우저나 기기에서는 보이지 않아요.',
+  editButton: '고치기',
+  deleteButton: '지우기',
+  editGuide: '원본 열은 이 열 맞춤을 만들 때 올린 파일의 머리글에서 골라요. 견본을 바꾸려면 지우고 변환 화면에서 새로 정해 주세요.',
+  saveButton: '고친 열 맞춤 저장',
+  cancelButton: '고치지 않고 닫기',
+  deleteQuestion: '이 열 맞춤을 지울까요?',
+  deleteBody: '지우면 이 짝의 다음 변환에서 열을 새로 맞춰야 해요.',
+  confirmDeleteButton: '지우기',
+  keepButton: '그대로 두기',
+  emptyMessage: '저장한 열 맞춤이 없어요',
+  emptyBody: '변환을 한 번 마치면 마켓·택배사 짝마다 열 맞춤이 여기에 저장돼요.',
+  emptyLink: '주문을 택배 양식으로 변환하기',
+  errorTitle: '저장한 열 맞춤을 읽지 못했어요',
+  errorBody: '이 브라우저가 저장 공간을 막고 있어요. 개인 정보 보호 창이라면 일반 창에서 다시 열어 주세요.',
+} as const
+
+export function mappingsKey(element: string): string {
+  return `ux.order_excel_courier_converter_i2.03.${element}`
+}
+
+export function directionLabel(direction: Direction): string {
+  return direction === 'to_courier' ? COMMON_COPY.navOrder : COMMON_COPY.navReverse
+}
+
+export function columnCountLabel(count: number): string {
+  return `${count}열`
+}

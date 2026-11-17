@@ -16,9 +16,9 @@ export const SITE_PATHS: Record<SeoPage, string> = {
 
 export const PAGE_COPY: Record<SeoPage, { title: string; description: string }> = {
   home: {
-    title: '송장 엑셀 변환기 - 주문 엑셀을 택배사 양식으로',
+    title: '송장 엑셀 변환기 - 스마트스토어 주문 엑셀 비밀번호 풀고 택배사 양식으로',
     description:
-      '스마트스토어·쿠팡 주문 엑셀을 CJ대한통운·우체국·한진·로젠·롯데 송장 양식으로 바꿔요. 파일은 브라우저 안에서만 읽어요.',
+      '스마트스토어 주문 엑셀 비밀번호가 걸려 있어도 브라우저에서 열어 스마트스토어·쿠팡 주문을 CJ대한통운·우체국·한진·로젠·롯데 송장 양식으로 바꿔요. 파일과 암호는 브라우저 안에서만 써요.',
   },
   reverse: {
     title: '송장을 마켓 양식으로 - 송장 엑셀 변환기',
