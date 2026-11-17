@@ -18,8 +18,14 @@ const OG_PAGES = ['index.html', 'reverse/index.html', 'pricing/index.html']
 /** 로컬 호스트 주소를 찾는 글자 파일 확장자 */
 const TEXT_EXTENSIONS = new Set(['.html', '.xml', '.txt', '.json', '.js', '.css', '.webmanifest'])
 
-/** `http(s)://` 나 `//` 바로 뒤에 로컬 호스트가 오는 주소. `localhost.example.com` 처럼 호스트가 이어지면 세지 않는다 */
-const LOCAL_HOST_URL = /(?:https?:)?\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?![\w.-])/i
+/**
+ * 로컬 호스트를 가리키는 주소. `http(s)://` 나 `//` 바로 뒤에 로컬 호스트가 오는 꼴이 기본이다.
+ * 에뮬레이터 호스트는 번들에 `"127.0.0.1:8080"` 처럼 따옴표 친 호스트:포트로 박히고 주소는 실행 중에 짓는다.
+ * 그래서 따옴표 바로 뒤 호스트:포트와 따옴표로 감싼 IP 도 센다. `localhost.example.com` 처럼 호스트가 이어지거나
+ * `"localhost"===s.host` 처럼 낱말만 있으면 세지 않는다.
+ */
+const LOCAL_HOST_URL =
+  /(?:https?:)?\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?![\w.-])|["'`](?:localhost|127\.0\.0\.1|0\.0\.0\.0):\d+|["'`](?:127\.0\.0\.1|0\.0\.0\.0)["'`]/i
 
 const EMPTY_MESSAGE = '운영 주소가 비었습니다. SDLC_SITE_URL 을 넘겨 다시 빌드하세요'
 const NO_SITE_BUILD_MESSAGE = '운영 주소 없이 만든 빌드입니다'

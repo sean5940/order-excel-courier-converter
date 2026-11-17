@@ -117,11 +117,13 @@ describe('checkReleaseOutput', () => {
     files['_next/static/chunks/emulator.js'] = 'const u="http://localhost:3000/x";'
     files['_next/static/css/app.css'] = 'a{background:url(//127.0.0.1:8080/b.png)}'
     files['manifest.webmanifest'] = '{"start_url":"https://0.0.0.0/"}'
+    files['_next/static/chunks/preregister.js'] = 'async function u(e){let t="127.0.0.1:8080";if(t)return{base:"http://"+t}}'
     files['notes.bin'] = 'http://localhost:3000/binary-is-not-text'
     files['ok.txt'] = 'https://localhost.example.com/ 와 localhost 낱말은 세지 않는다'
     const problems = problemsOf(checkReleaseOutput(makeOut(files), SITE))
     expect(problems.map((problem) => [problem.code, problem.file]).sort()).toEqual([
       ['localhost_url', '_next/static/chunks/emulator.js'],
+      ['localhost_url', '_next/static/chunks/preregister.js'],
       ['localhost_url', '_next/static/css/app.css'],
       ['localhost_url', 'manifest.webmanifest'],
     ])
