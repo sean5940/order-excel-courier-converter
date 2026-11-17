@@ -37,6 +37,8 @@ export type ScreenState = {
   locked: LockedFile | null
   // 변환 중일 때만 있다
   progress: { done: number; total: number } | null
+  // 변환을 마친 뒤 결과 패널. pairCount 는 저장된 짝 수이고 저장이 막혔으면 0 이다
+  result: { pairCount: number } | null
 }
 
 export type ScreenAction =
@@ -77,6 +79,7 @@ export function initialState(direction: Direction): ScreenState {
     issue: null,
     locked: null,
     progress: null,
+    result: null,
   }
 }
 
@@ -152,8 +155,26 @@ function afterTemplateRead(state: ScreenState, fileName: string, result: Templat
   return derive({ ...state, template: { fileName, headers: result.headers }, issue })
 }
 
+// 다른 파일을 올리거나 짝을 바꾸거나 다시 변환을 시작하면 결과 패널을 닫는다(brief 4.1 default)
+const CLEARS_RESULT: ReadonlySet<ScreenAction['type']> = new Set<ScreenAction['type']>([
+  'pair_selected',
+  'market_changed',
+  'courier_changed',
+  'data_read',
+  'file_locked',
+  'template_read',
+  'remap_started',
+  'convert_started',
+  'convert_failed',
+])
+
 // 파일 읽기가 끝나는 순서와 상관없이 마지막 상태를 보고 판정하려고 reducer 로 둔다
 export function screenReducer(state: ScreenState, action: ScreenAction): ScreenState {
+  const next = reduce(state, action)
+  return CLEARS_RESULT.has(action.type) ? { ...next, result: null } : next
+}
+
+function reduce(state: ScreenState, action: ScreenAction): ScreenState {
   switch (action.type) {
     // 마지막으로 쓴 짝(목록 맨 앞)을 처음부터 고른다
     case 'store_loaded':
@@ -197,8 +218,11 @@ export function screenReducer(state: ScreenState, action: ScreenAction): ScreenS
       return { ...state, progress: { done: action.done, total: action.total } }
     // 방금 저장한 짝을 고른 상태로 바꿔 저장 알림 꼴로 다시 판정한다(구현 문서 판정 요약 5)
     case 'convert_finished':
-      if (action.store === null) return { ...state, progress: null }
-      return derive(selectPair({ ...state, store: action.store, progress: null }, { kind: 'pair', id: pairId(state.market, state.courier) }))
+      if (action.store === null) return { ...state, progress: null, result: { pairCount: 0 } }
+      return {
+        ...derive(selectPair({ ...state, store: action.store, progress: null }, { kind: 'pair', id: pairId(state.market, state.courier) })),
+        result: { pairCount: action.store.length },
+      }
     case 'convert_failed':
       return { ...state, progress: null }
   }
@@ -226,6 +250,11 @@ export function showsTemplateUpload(state: ScreenState): boolean {
 
 export function showsSavedNotice(state: ScreenState): boolean {
   return state.fromSaved && !state.editing
+}
+
+/** 결과 패널의 안내와 「열 맞춤 파일 내려받기」 는 저장된 짝이 있을 때만 보인다. 저장이 막혔으면 제목만 남는다 */
+export function showsExportActions(result: ScreenState['result']): boolean {
+  return result !== null && result.pairCount > 0
 }
 
 /**
