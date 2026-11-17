@@ -15,12 +15,14 @@ import type * as Analytics from './analytics'
 import type * as Consent from './consent'
 import type * as Preregister from './preregister'
 import type * as Pricing from './pricing'
+import type * as Preset from './preset'
 import type * as ConvertScreenModule from '../components/ConvertScreen'
 import type * as LockedFeaturesModule from '../components/LockedFeatures'
 import type * as PricingScreenModule from '../components/PricingScreen'
 import type * as PasswordPanelModule from '../components/PasswordPanel'
 import type * as MappingsScreenModule from '../components/MappingsScreen'
 import type * as ExportOfferModule from '../components/ExportOffer'
+import type * as PresetOfferModule from '../components/PresetOffer'
 import type * as MappingTransferModule from '../components/MappingTransfer'
 import type * as MappingsRoute from '../app/mappings/page'
 import type * as ConsentBannerModule from '../components/ConsentBanner'
@@ -34,6 +36,7 @@ type Market = 'smartstore' | 'coupang' | '11st' | 'gmarket' | 'auction' | 'other
 type Courier = 'cj' | 'epost' | 'hanjin' | 'logen' | 'lotte' | 'other'
 type Direction = 'to_courier' | 'to_market'
 type Feature = 'multi_market' | 'bundle'
+type PreregisterFeature = Feature | 'preset_mapping'
 type SheetData = { fileName: string; headers: string[]; rows: string[][] }
 type ReadError = { kind: 'not_excel' } | { kind: 'encrypted' } | { kind: 'encrypted_unsupported' } | { kind: 'no_rows' }
 type ReadResult = { ok: true; sheet: SheetData } | { ok: false; error: ReadError }
@@ -79,7 +82,7 @@ type AnalyticsEvent =
   | { name: 'repeat_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
   | { name: 'locked_feature_impression'; params: { feature: Feature } }
   | { name: 'price_view'; params: { feature: Feature } }
-  | { name: 'preregister_submit'; params: { feature: Feature } }
+  | { name: 'preregister_submit'; params: { feature: PreregisterFeature } }
   | { name: 'file_locked'; params: { direction: Direction; market: Market } }
   | { name: 'file_unlocked'; params: { direction: Direction; market: Market } }
   | { name: 'locked_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
@@ -90,8 +93,13 @@ type AnalyticsEvent =
   | { name: 'mapping_import'; params: { result: ImportResult; pair_count: number } }
   | { name: 'mapping_import_ok'; params: { pair_count: number } }
   | { name: 'import_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
+  | { name: 'preset_offer'; params: { market: Market; courier: Courier } }
+  | { name: 'preset_request'; params: { market: Market; courier: Courier } }
+  | { name: 'preset_preregister'; params: { feature: 'preset_mapping' } }
+  | { name: 'offer_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
 type ConsentState = 'unknown' | 'granted' | 'denied'
 type PreregisterResult = { ok: true } | { ok: false; reason: 'invalid_email' | 'network' }
+type PresetOfferStatus = 'idle' | 'form' | 'sending' | 'invalid' | 'failed' | 'done'
 
 describe('공개 API 시그니처', () => {
   it('lib·components·SEO 라우트의 export 이름과 타입이 ADR-0001 6절 사본과 같다', () => {
@@ -104,6 +112,9 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<typeof Catalog.COURIER_LABELS>().toEqualTypeOf<Record<Courier, string>>()
     expectTypeOf<Catalog.Direction>().toEqualTypeOf<Direction>()
     expectTypeOf<Catalog.Feature>().toEqualTypeOf<Feature>()
+    expectTypeOf<Catalog.PreregisterFeature>().toEqualTypeOf<PreregisterFeature>()
+    expectTypeOf<typeof Catalog.PRESET_MARKET_LABELS>().toEqualTypeOf<Record<Market, string>>()
+    expectTypeOf<typeof Catalog.PRESET_COURIER_LABELS>().toEqualTypeOf<Record<Courier, string>>()
     expectTypeOf<typeof Catalog.pairLabel>().toEqualTypeOf<(market: Market, courier: Courier) => string>()
 
     // excel/decrypt
@@ -134,6 +145,7 @@ describe('공개 API 시그니처', () => {
     >()
     expectTypeOf<typeof Convert.writeWorkbook>().toEqualTypeOf<(aoa: string[][]) => Uint8Array>()
     expectTypeOf<typeof Convert.resultFileName>().toEqualTypeOf<(direction: Direction, now: Date) => string>()
+    expectTypeOf<typeof Convert.EMPTY_SOURCE_LABEL>().toEqualTypeOf<'비워 두기'>()
 
     // download
     expectTypeOf<typeof Download.downloadBytes>().toEqualTypeOf<(bytes: Uint8Array, fileName: string) => void>()
@@ -232,12 +244,21 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<typeof Preregister.isValidEmail>().toEqualTypeOf<(value: string) => boolean>()
     expectTypeOf<Preregister.PreregisterResult>().toEqualTypeOf<PreregisterResult>()
     expectTypeOf<typeof Preregister.submitPreregistration>().toEqualTypeOf<
-      (email: string, feature: Feature, opts?: { timeoutMs?: number }) => Promise<PreregisterResult>
+      (email: string, feature: PreregisterFeature, opts?: { timeoutMs?: number }) => Promise<PreregisterResult>
     >()
     expectTypeOf<typeof Preregister.buildCommitBody>().toEqualTypeOf<
-      (projectId: string, docId: string, email: string, feature: Feature) => unknown
+      (projectId: string, docId: string, email: string, feature: PreregisterFeature) => unknown
     >()
     expectTypeOf<typeof Preregister.newDocId>().toEqualTypeOf<() => string>()
+
+    // preset
+    expectTypeOf<typeof Preset.needsPresetOffer>().toEqualTypeOf<
+      (store: MappingStoreV2 | null, market: Market, courier: Courier) => boolean
+    >()
+    expectTypeOf<typeof Preset.presetButtonLabel>().toEqualTypeOf<(market: Market, courier: Courier) => string>()
+    expectTypeOf<typeof Preset.OFFER_DAY_KEY>().toEqualTypeOf<'oecc.offer_day.v1'>()
+    expectTypeOf<typeof Preset.recordOffer>().toEqualTypeOf<(now: Date, storage?: Storage) => void>()
+    expectTypeOf<typeof Preset.isOfferDay>().toEqualTypeOf<(now: Date, storage?: Storage) => boolean>()
 
     // pricing
     expectTypeOf<typeof Pricing.MONTHLY_PRICE_KRW>().toEqualTypeOf<9900>()
@@ -258,6 +279,11 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<ReturnType<typeof MappingsScreenModule.MappingsScreen>>().toEqualTypeOf<JSX.Element>()
     expectTypeOf<Parameters<typeof ExportOfferModule.ExportOffer>>().toEqualTypeOf<[props: { direction: Direction; pairCount: number }]>()
     expectTypeOf<ReturnType<typeof ExportOfferModule.ExportOffer>>().toEqualTypeOf<JSX.Element>()
+    expectTypeOf<PresetOfferModule.PresetOfferStatus>().toEqualTypeOf<PresetOfferStatus>()
+    expectTypeOf<Parameters<typeof PresetOfferModule.PresetOffer>>().toEqualTypeOf<
+      [props: { market: Market; courier: Courier; onShown: (market: Market, courier: Courier) => void }]
+    >()
+    expectTypeOf<ReturnType<typeof PresetOfferModule.PresetOffer>>().toEqualTypeOf<JSX.Element>()
     expectTypeOf<Parameters<typeof MappingTransferModule.MappingTransfer>>().toEqualTypeOf<
       [props: { pairCount: number; onImported: (store: MappingStoreV2) => void }]
     >()

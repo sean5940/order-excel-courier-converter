@@ -88,3 +88,22 @@ export async function localValue(page: Page, name: string): Promise<string | nul
     return undefined
   }
 }
+
+/** 앱이 쓴 저장본 v2. 읽지 못하거나 없거나 JSON 이 아니면 null 이다 */
+export async function readStoreV2(page: Page): Promise<MappingStoreV2 | null> {
+  const value = await localValue(page, MAPPING_STORE_KEY)
+  if (typeof value !== 'string') return null
+  try {
+    return JSON.parse(value) as MappingStoreV2
+  } catch {
+    return null
+  }
+}
+
+/** test-plan 이 이름으로 적은 안내 본 날 키. 구현 상수를 가져오지 않고 원문 글자로 둔다(블랙박스) */
+const OFFER_DAY_KEY = 'oecc.offer_day.v1'
+
+/** 견본 매핑 안내를 본 날(KST yyyy-MM-dd). 읽지 못하면 undefined, 없으면 null 이다 */
+export async function offerDay(page: Page): Promise<string | null | undefined> {
+  return localValue(page, OFFER_DAY_KEY)
+}

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "build:acceptance": "NEXT_PUBLIC_PREREGISTER_EMULATOR_HOST=127.0.0.1:8080 NEXT_PUBLIC_GA4_MEASUREMENT_ID=G-TEST000000 next build",
+    "build:acceptance": "SDLC_SITE_URL=https://songjang-excel.web.app next build && rm -rf .ultra/out-release && mkdir -p .ultra && cp -R out .ultra/out-release && NEXT_PUBLIC_PREREGISTER_EMULATOR_HOST=127.0.0.1:8080 NEXT_PUBLIC_GA4_MEASUREMENT_ID=G-TEST000000 next build",
     "test:acceptance": "firebase emulators:exec --only firestore --project demo-order-excel-courier-converter \"vitest run test/acceptance --reporter=default --reporter=json --outputFile.json=.ultra/acceptance-report.json\"",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

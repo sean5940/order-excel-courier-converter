@@ -1,6 +1,7 @@
 // 정적 서버가 내는 HTML 의 meta 태그와 이미지 크기를 읽는다(TC-008·009).
 // 앱의 og 구현 상수는 가져오지 않는다. 값은 시험이 글자로 둔다(블랙박스).
 import { fileURLToPath } from 'node:url'
+import type { Page } from 'playwright'
 
 export type MetaTag = { name: string | null; property: string | null; content: string | null }
 
@@ -45,10 +46,33 @@ export function metaContents(metas: MetaTag[], key: string): string[] {
   return metas.filter((meta) => (meta.name === key || meta.property === key) && meta.content !== null).map((meta) => meta.content as string)
 }
 
-/** og:image 의 기대 출처. 빌드가 쓰는 사이트 주소 환경 변수 순서를 따른다(끝 / 는 뗀다) */
-export function expectedSiteOrigin(): string {
-  const value = process.env.SDLC_SITE_URL || process.env.SITE_BASE_URL || 'http://localhost:3000'
-  return value.replace(/\/+$/, '')
+export type TitleBox = { left: number; top: number; right: number; bottom: number; width: number; height: number; shown: boolean }
+
+/**
+ * 글자가 정확히 제목 글자인 요소 가운데 가장 깊은 것(같은 글자인 자식 요소가 없는 것)의 상자와 숨김 여부.
+ * `<h1><span>송장</span> 엑셀 변환기</h1>` 처럼 글자 일부를 자식으로 감싼 마크업도 h1 을 찾는다.
+ * 브라우저 안에서 도는 함수라 바깥 변수를 쓰지 않는다
+ */
+export async function findTitleBoxes(page: Page, text: string): Promise<TitleBox[]> {
+  try {
+    return await page.evaluate((target) => {
+      const boxes: TitleBox[] = []
+      const textOf = (node: Element) => (node.textContent ?? '').replace(/\s+/g, ' ').trim()
+      for (const element of Array.from(document.body?.querySelectorAll('*') ?? [])) {
+        if (textOf(element) !== target) continue
+        if (Array.from(element.children).some((child) => textOf(child) === target)) continue
+        const rect = element.getBoundingClientRect()
+        // opacity 는 조상 것이 곱해져서 보이는 정도가 정해진다
+        let opacity = 1
+        for (let node: Element | null = element; node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity)
+        const shown = getComputedStyle(element).visibility === 'visible' && opacity > 0
+        boxes.push({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height, shown })
+      }
+      return boxes
+    }, text)
+  } catch {
+    return []
+  }
 }
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]

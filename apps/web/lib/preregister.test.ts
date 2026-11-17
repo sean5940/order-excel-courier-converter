@@ -88,6 +88,17 @@ describe('buildCommitBody', () => {
       ],
     })
   })
+
+  it('견본 매핑 알림 신청이면 feature 칸에 preset_mapping 을 담고 칸은 email·feature 둘뿐이다', () => {
+    const body = buildCommitBody('proj-1', 'doc123', 'name@example.com', 'preset_mapping') as {
+      writes: { update: { fields: Record<string, unknown> } }[]
+    }
+
+    expect(body.writes[0].update.fields).toEqual({
+      email: { stringValue: 'name@example.com' },
+      feature: { stringValue: 'preset_mapping' },
+    })
+  })
 })
 
 describe('submitPreregistration', () => {
@@ -153,6 +164,29 @@ describe('submitPreregistration', () => {
       [{ name: 'preregister_submit', params: { feature: 'multi_market' } }],
       [{ name: 'multi_market_preregister', params: { feature: 'multi_market' } }],
     ])
+  })
+
+  it('견본 매핑 알림 신청이 성공하면 사전 등록 이벤트 뒤에 견본 매핑 이벤트가 남고 여러 마켓 이벤트는 없다', async () => {
+    emulatorMode()
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
+
+    const result = await submitPreregistration('name@example.com', 'preset_mapping')
+
+    expect(result).toEqual({ ok: true })
+    expect(vi.mocked(track).mock.calls).toEqual([
+      [{ name: 'preregister_submit', params: { feature: 'preset_mapping' } }],
+      [{ name: 'preset_preregister', params: { feature: 'preset_mapping' } }],
+    ])
+  })
+
+  it('견본 매핑 알림 신청을 서버가 500 으로 거절하면 network 를 돌려주고 이벤트가 하나도 남지 않는다', async () => {
+    emulatorMode()
+    fetchMock.mockResolvedValue(new Response('{}', { status: 500 }))
+
+    const result = await submitPreregistration('name@example.com', 'preset_mapping')
+
+    expect(result).toEqual({ ok: false, reason: 'network' })
+    expect(track).not.toHaveBeenCalled()
   })
 
   it('여러 마켓 합치기 신청 이벤트의 인자에는 이메일이 들어 있지 않다', async () => {

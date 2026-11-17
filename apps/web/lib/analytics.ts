@@ -1,5 +1,5 @@
 import { COURIERS, MARKETS } from './catalog'
-import type { Courier, Direction, Feature, Market } from './catalog'
+import type { Courier, Direction, Feature, Market, PreregisterFeature } from './catalog'
 
 export const ALLOWED_PARAM_KEYS = ['direction', 'market', 'courier', 'row_count', 'mapping_source', 'feature',
   'place', 'pair_count', 'result'] as const
@@ -12,7 +12,7 @@ export type AnalyticsEvent =
   | { name: 'repeat_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
   | { name: 'locked_feature_impression'; params: { feature: Feature } }
   | { name: 'price_view'; params: { feature: Feature } }
-  | { name: 'preregister_submit'; params: { feature: Feature } }
+  | { name: 'preregister_submit'; params: { feature: PreregisterFeature } }
   | { name: 'file_locked'; params: { direction: Direction; market: Market } }
   | { name: 'file_unlocked'; params: { direction: Direction; market: Market } }
   | { name: 'locked_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
@@ -23,6 +23,10 @@ export type AnalyticsEvent =
   | { name: 'mapping_import'; params: { result: ImportResult; pair_count: number } }
   | { name: 'mapping_import_ok'; params: { pair_count: number } }
   | { name: 'import_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
+  | { name: 'preset_offer'; params: { market: Market; courier: Courier } }
+  | { name: 'preset_request'; params: { market: Market; courier: Courier } }
+  | { name: 'preset_preregister'; params: { feature: 'preset_mapping' } }
+  | { name: 'offer_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
 
 declare global {
   interface Window {
@@ -38,7 +42,7 @@ const ENUM_VALUES: Record<string, readonly string[]> = {
   market: MARKETS,
   courier: COURIERS,
   mapping_source: ['saved', 'new'],
-  feature: ['multi_market', 'bundle'],
+  feature: ['multi_market', 'bundle', 'preset_mapping'],
   place: ['result', 'mappings'],
   result: ['ok', 'invalid'],
 }

@@ -4,6 +4,8 @@ import { COURIERS, MARKETS, type Courier, type Direction, type Market } from '..
 import { marketVisibleTargets, suggestMapping, type ColumnMapping, type MappingPair } from '../../lib/excel/convert'
 import type { ReadResult, SheetData, parseTemplateFile } from '../../lib/excel/read'
 import { matchStored, pairId, type SavedPair, type StoredMapping } from '../../lib/mapping-store'
+import { isValidEmail, type PreregisterResult } from '../../lib/preregister'
+import { needsPresetOffer } from '../../lib/preset'
 
 export type FileSlot = 'data' | 'template'
 export type Issue =
@@ -39,7 +41,14 @@ export type ScreenState = {
   progress: { done: number; total: number } | null
   // 변환을 마친 뒤 결과 패널. pairCount 는 저장된 짝 수이고 저장이 막혔으면 0 이다
   result: { pairCount: number } | null
+  // 주문 엑셀을 읽어 열 때마다 1 늘린다. 견본 매핑 안내 패널을 처음 꼴로 되돌리는 key 에 쓴다
+  uploadSeq: number
+  // 주문 엑셀이나 짝이 바뀔 때 마지막으로 판정한 견본 매핑 안내 여부. 변환 뒤 짝이 저장돼도 그대로 둔다
+  presetOffer: boolean
 }
+
+// 견본 매핑 안내 패널 안의 상태. 컴포넌트 안에만 둔다(ADR-0004 2절)
+export type PresetOfferStatus = 'idle' | 'form' | 'sending' | 'invalid' | 'failed' | 'done'
 
 export type ScreenAction =
   | { type: 'store_loaded'; store: SavedPair[] }
@@ -80,6 +89,8 @@ export function initialState(direction: Direction): ScreenState {
     locked: null,
     progress: null,
     result: null,
+    uploadSeq: 0,
+    presetOffer: false,
   }
 }
 
@@ -168,9 +179,24 @@ const CLEARS_RESULT: ReadonlySet<ScreenAction['type']> = new Set<ScreenAction['t
   'convert_failed',
 ])
 
+// 주문 엑셀이나 짝이 바뀔 때만 견본 매핑 안내를 다시 판정한다.
+// 변환을 마쳐 짝이 저장돼도 둘 다 그대로라 안내가 남는다(구현 문서 판정 요약 1)
+function judgePresetOffer(prev: ScreenState, next: ScreenState): ScreenState {
+  if (next.direction !== 'to_courier') return next
+  // 파일을 읽을 때마다 새 객체라 같은 파일을 다시 골라도 바뀐 것으로 본다
+  const fileChanged = next.data !== prev.data
+  const pairChanged = next.market !== prev.market || next.courier !== prev.courier
+  if (!fileChanged && !pairChanged) return next
+  return {
+    ...next,
+    uploadSeq: fileChanged && next.data !== null ? next.uploadSeq + 1 : next.uploadSeq,
+    presetOffer: next.data !== null && needsPresetOffer({ version: 2, pairs: next.store }, next.market, next.courier),
+  }
+}
+
 // 파일 읽기가 끝나는 순서와 상관없이 마지막 상태를 보고 판정하려고 reducer 로 둔다
 export function screenReducer(state: ScreenState, action: ScreenAction): ScreenState {
-  const next = reduce(state, action)
+  const next = judgePresetOffer(state, reduce(state, action))
   return CLEARS_RESULT.has(action.type) ? { ...next, result: null } : next
 }
 
@@ -246,6 +272,23 @@ export function showsMarketCourier(state: ScreenState): boolean {
 /** 고른 짝에 이 방향 저장 매핑이 있으면 짝이 견본 머리글을 정하므로 견본 칸을 숨긴다 */
 export function showsTemplateUpload(state: ScreenState): boolean {
   return storedFor(state) === null
+}
+
+/** 알림 받기·다시 보내기를 누른 뒤 상태. 보내는 중에 다시 누르면 null 이라 요청이 하나만 나간다 */
+export function presetStatusAfterSubmit(status: PresetOfferStatus, email: string): 'invalid' | 'sending' | null {
+  if (status !== 'form' && status !== 'invalid' && status !== 'failed') return null
+  return isValidEmail(email) ? 'sending' : 'invalid'
+}
+
+/** 사전 등록 결과에 따른 상태. 서버가 실패를 돌려준 경우도 연결 끊김과 같이 보내기 실패로 보인다 */
+export function presetStatusAfterResult(result: PreregisterResult): 'done' | 'failed' | 'invalid' {
+  if (result.ok) return 'done'
+  return result.reason === 'network' ? 'failed' : 'invalid'
+}
+
+/** 견본 매핑 안내 패널은 판정이 참이고 주문 엑셀이 열려 있으며 오류·암호 패널이 없을 때만 보인다 */
+export function showsPresetOffer(state: ScreenState): boolean {
+  return state.direction === 'to_courier' && state.presetOffer && state.data !== null && state.issue === null && state.locked === null
 }
 
 export function showsSavedNotice(state: ScreenState): boolean {
