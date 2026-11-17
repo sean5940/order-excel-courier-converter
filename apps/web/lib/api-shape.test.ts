@@ -59,6 +59,8 @@ type StoredMatch =
   | { kind: 'applied'; mapping: ColumnMapping }
   | { kind: 'missing'; columns: string[] }
 type MappingSource = 'saved' | 'new'
+type ExportPlace = 'result' | 'mappings'
+type ImportResult = 'ok' | 'invalid'
 type AnalyticsEvent =
   | { name: 'upload_view'; params: { direction: Direction } }
   | { name: 'convert_complete'; params: { direction: Direction; market: Market; courier: Courier; row_count: number; mapping_source: MappingSource } }
@@ -71,6 +73,11 @@ type AnalyticsEvent =
   | { name: 'locked_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
   | { name: 'pair_add'; params: { market: Market; courier: Courier } }
   | { name: 'multi_market_preregister'; params: { feature: 'multi_market' } }
+  | { name: 'mapping_export_offer'; params: { place: ExportPlace; pair_count: number } }
+  | { name: 'mapping_export'; params: { pair_count: number } }
+  | { name: 'mapping_import'; params: { result: ImportResult; pair_count: number } }
+  | { name: 'mapping_import_ok'; params: { pair_count: number } }
+  | { name: 'import_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
 type ConsentState = 'unknown' | 'granted' | 'denied'
 type PreregisterResult = { ok: true } | { ok: false; reason: 'invalid_email' | 'network' }
 
@@ -159,9 +166,11 @@ describe('공개 API 시그니처', () => {
 
     // analytics
     expectTypeOf<typeof Analytics.ALLOWED_PARAM_KEYS>().toEqualTypeOf<
-      readonly ['direction', 'market', 'courier', 'row_count', 'mapping_source', 'feature']
+      readonly ['direction', 'market', 'courier', 'row_count', 'mapping_source', 'feature', 'place', 'pair_count', 'result']
     >()
     expectTypeOf<Analytics.MappingSource>().toEqualTypeOf<MappingSource>()
+    expectTypeOf<Analytics.ExportPlace>().toEqualTypeOf<ExportPlace>()
+    expectTypeOf<Analytics.ImportResult>().toEqualTypeOf<ImportResult>()
     expectTypeOf<Analytics.AnalyticsEvent>().toEqualTypeOf<AnalyticsEvent>()
     expectTypeOf<typeof Analytics.sanitizeParams>().toEqualTypeOf<(params: Record<string, unknown>) => Record<string, string | number>>()
     expectTypeOf<typeof Analytics.track>().toEqualTypeOf<(event: AnalyticsEvent) => void>()

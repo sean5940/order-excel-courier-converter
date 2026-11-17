@@ -19,7 +19,17 @@ function convertComplete(rowCount: number): AnalyticsEvent {
 describe('sanitizeParams', () => {
   it('허용 키에 열거값과 정수만 담으면 그대로 돌려준다', async () => {
     const { sanitizeParams } = await loadAnalytics()
-    const params = { direction: 'to_courier', market: 'smartstore', courier: 'cj', row_count: 20, mapping_source: 'saved', feature: 'bundle' }
+    const params = {
+      direction: 'to_courier',
+      market: 'smartstore',
+      courier: 'cj',
+      row_count: 20,
+      mapping_source: 'saved',
+      feature: 'bundle',
+      place: 'result',
+      pair_count: 2,
+      result: 'ok',
+    }
 
     expect(sanitizeParams(params)).toEqual(params)
   })
@@ -58,6 +68,30 @@ describe('sanitizeParams', () => {
 
     for (const rowCount of [-1, 1.5, NaN, Infinity, '20', null]) {
       expect(sanitizeParams({ row_count: rowCount })).toEqual({})
+    }
+  })
+
+  it('place·result 가 열거 안 값이면 남고 열거 밖이면 빠진다', async () => {
+    const { sanitizeParams } = await loadAnalytics()
+
+    expect(sanitizeParams({ place: 'result', pair_count: 2, result: 'ok' })).toEqual({ place: 'result', pair_count: 2, result: 'ok' })
+    expect(sanitizeParams({ place: 'mappings', result: 'invalid' })).toEqual({ place: 'mappings', result: 'invalid' })
+    expect(sanitizeParams({ place: 'x', result: 'x' })).toEqual({})
+    expect(sanitizeParams({ place: 3, result: null })).toEqual({})
+  })
+
+  it('pair_count 가 0 이상 정수이면 0 도 남는다', async () => {
+    const { sanitizeParams } = await loadAnalytics()
+
+    expect(sanitizeParams({ pair_count: 0 })).toEqual({ pair_count: 0 })
+    expect(sanitizeParams({ pair_count: 2 })).toEqual({ pair_count: 2 })
+  })
+
+  it('pair_count 가 음수·소수·NaN·무한대·문자열·null 이면 그 키가 빠진다', async () => {
+    const { sanitizeParams } = await loadAnalytics()
+
+    for (const pairCount of [-1, 1.5, NaN, Infinity, '2', null]) {
+      expect(sanitizeParams({ pair_count: pairCount })).toEqual({})
     }
   })
 })
