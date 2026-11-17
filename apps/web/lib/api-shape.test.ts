@@ -9,6 +9,8 @@ import type * as Download from './download'
 import type * as MappingStore from './mapping-store'
 import type * as MappingFile from './mapping-file'
 import type * as Persist from './persist'
+import type * as Site from './site'
+import type * as Og from './og'
 import type * as Analytics from './analytics'
 import type * as Consent from './consent'
 import type * as Preregister from './preregister'
@@ -18,6 +20,8 @@ import type * as LockedFeaturesModule from '../components/LockedFeatures'
 import type * as PricingScreenModule from '../components/PricingScreen'
 import type * as PasswordPanelModule from '../components/PasswordPanel'
 import type * as MappingsScreenModule from '../components/MappingsScreen'
+import type * as ExportOfferModule from '../components/ExportOffer'
+import type * as MappingTransferModule from '../components/MappingTransfer'
 import type * as MappingsRoute from '../app/mappings/page'
 import type * as ConsentBannerModule from '../components/ConsentBanner'
 import type * as SitemapRoute from '../app/sitemap'
@@ -212,6 +216,12 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<typeof Analytics.sanitizeParams>().toEqualTypeOf<(params: Record<string, unknown>) => Record<string, string | number>>()
     expectTypeOf<typeof Analytics.track>().toEqualTypeOf<(event: AnalyticsEvent) => void>()
 
+    // site·og
+    expectTypeOf<typeof Site.siteUrl>().toEqualTypeOf<() => string>()
+    expectTypeOf<typeof Og.OG_IMAGE>().toEqualTypeOf<
+      { readonly url: '/og-image.png'; readonly width: 1200; readonly height: 630; readonly alt: '송장 엑셀 변환기'; readonly type: 'image/png' }
+    >()
+
     // consent
     expectTypeOf<Consent.ConsentState>().toEqualTypeOf<ConsentState>()
     expectTypeOf<typeof Consent.CONSENT_STORAGE_KEY>().toEqualTypeOf<'oecc.consent.v1'>()
@@ -246,6 +256,12 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<ReturnType<typeof PasswordPanelModule.PasswordPanel>>().toEqualTypeOf<JSX.Element>()
     expectTypeOf<Parameters<typeof MappingsScreenModule.MappingsScreen>>().toEqualTypeOf<[]>()
     expectTypeOf<ReturnType<typeof MappingsScreenModule.MappingsScreen>>().toEqualTypeOf<JSX.Element>()
+    expectTypeOf<Parameters<typeof ExportOfferModule.ExportOffer>>().toEqualTypeOf<[props: { direction: Direction; pairCount: number }]>()
+    expectTypeOf<ReturnType<typeof ExportOfferModule.ExportOffer>>().toEqualTypeOf<JSX.Element>()
+    expectTypeOf<Parameters<typeof MappingTransferModule.MappingTransfer>>().toEqualTypeOf<
+      [props: { pairCount: number; onImported: (store: MappingStoreV2) => void }]
+    >()
+    expectTypeOf<ReturnType<typeof MappingTransferModule.MappingTransfer>>().toEqualTypeOf<JSX.Element>()
     expectTypeOf<typeof MappingsRoute.default>().toEqualTypeOf<() => JSX.Element>()
     expectTypeOf<Parameters<typeof ConsentBannerModule.ConsentBanner>>().toEqualTypeOf<[]>()
     expectTypeOf<ReturnType<typeof ConsentBannerModule.ConsentBanner>>().toEqualTypeOf<JSX.Element | null>()
