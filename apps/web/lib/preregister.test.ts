@@ -142,6 +142,45 @@ describe('submitPreregistration', () => {
     expect(track).toHaveBeenCalledWith({ name: 'preregister_submit', params: { feature: 'bundle' } })
   })
 
+  it('여러 마켓 합치기 신청이 성공하면 사전 등록 이벤트 뒤에 여러 마켓 이벤트가 한 번 더 남는다', async () => {
+    emulatorMode()
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
+
+    const result = await submitPreregistration('name@example.com', 'multi_market')
+
+    expect(result).toEqual({ ok: true })
+    expect(vi.mocked(track).mock.calls).toEqual([
+      [{ name: 'preregister_submit', params: { feature: 'multi_market' } }],
+      [{ name: 'multi_market_preregister', params: { feature: 'multi_market' } }],
+    ])
+  })
+
+  it('여러 마켓 합치기 신청 이벤트의 인자에는 이메일이 들어 있지 않다', async () => {
+    emulatorMode()
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
+
+    await submitPreregistration('name@example.com', 'multi_market')
+
+    expect(JSON.stringify(vi.mocked(track).mock.calls)).not.toContain('name@example.com')
+  })
+
+  it('묶음배송 합치기 신청이 성공하면 여러 마켓 이벤트는 남지 않는다', async () => {
+    emulatorMode()
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
+
+    await submitPreregistration('name@example.com', 'bundle')
+
+    expect(track).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'multi_market_preregister' }))
+  })
+
+  it('여러 마켓 합치기 신청의 이메일 형식이 틀리면 이벤트가 하나도 남지 않는다', async () => {
+    emulatorMode()
+
+    await submitPreregistration('not-an-email', 'multi_market')
+
+    expect(track).not.toHaveBeenCalled()
+  })
+
   it('서버가 500 으로 답하면 network 를 돌려주고 이벤트를 남기지 않는다', async () => {
     emulatorMode()
     fetchMock.mockResolvedValue(new Response('{}', { status: 500 }))

@@ -77,6 +77,7 @@ export async function submitPreregistration(email: string, feature: Feature,
     })
     if (!response.ok) return { ok: false, reason: 'network' }
     track({ name: 'preregister_submit', params: { feature } })
+    if (feature === 'multi_market') track({ name: 'multi_market_preregister', params: { feature } })
     return { ok: true }
   } catch {
     return { ok: false, reason: 'network' }
