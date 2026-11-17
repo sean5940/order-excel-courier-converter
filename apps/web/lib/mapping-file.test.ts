@@ -4,7 +4,10 @@ import type { ColumnMapping } from './excel/convert'
 import {
   buildMappingFile,
   exportAllMappings,
+  MAPPING_FILE_MAX_BYTES,
   mappingFileName,
+  parseMappingFile,
+  readMappingFile,
   serializeMappingFile,
   type MappingFileV1,
 } from './mapping-file'
@@ -146,5 +149,117 @@ describe('exportAllMappings', () => {
 
     expect(result).toEqual({ ok: false, reason: 'storage_unavailable' })
     expect(downloadBytes).not.toHaveBeenCalled()
+  })
+})
+
+function toBuffer(text: string): ArrayBuffer {
+  return new TextEncoder().encode(text).buffer as ArrayBuffer
+}
+
+function encode(value: unknown): ArrayBuffer {
+  return toBuffer(JSON.stringify(value))
+}
+
+// 꼴이 맞는 파일 JSON 뒤에 공백을 채워 바이트 수를 맞춘다
+function paddedTo(size: number): ArrayBuffer {
+  const text = JSON.stringify(validFile())
+  return toBuffer(text + ' '.repeat(size - new TextEncoder().encode(text).length))
+}
+
+function validFile(): MappingFileV1 {
+  return { format: 'oecc-column-mappings', version: 1, pairs: [{ market: 'smartstore', courier: 'cj', mappings: { to_courier: MAPPING } }] }
+}
+
+describe('parseMappingFile', () => {
+  const PAIR = validFile().pairs[0]
+  const INVALID_CASES: Array<[string, () => ArrayBuffer]> = [
+    ['0 바이트', () => new ArrayBuffer(0)],
+    ['1,048,577 바이트', () => paddedTo(MAPPING_FILE_MAX_BYTES + 1)],
+    ['UTF-8 이 아닌 바이트', () => new Uint8Array([0xff, 0xfe, 0xfd]).buffer as ArrayBuffer],
+    ['JSON 이 아닌 글', () => toBuffer('열 맞춤 아님')],
+    ['최상위가 배열', () => encode([validFile()])],
+    ['최상위 칸이 하나 더 있는 파일', () => encode({ ...validFile(), extra: 1 })],
+    ['__proto__ 칸이 든 파일', () => toBuffer(JSON.stringify(validFile()).slice(0, -1) + ',"__proto__":{}}')],
+    ['version 이 2', () => encode({ ...validFile(), version: 2 })],
+    ['courier 가 빠진 짝', () => encode({ ...validFile(), pairs: [{ market: 'smartstore', mappings: PAIR.mappings }] })],
+    ['모르는 마켓', () => encode({ ...validFile(), pairs: [{ ...PAIR, market: 'unknown' }] })],
+    ['같은 짝이 두 번', () => encode({ ...validFile(), pairs: [PAIR, PAIR] })],
+    ['방향이 하나도 없는 짝', () => encode({ ...validFile(), pairs: [{ ...PAIR, mappings: {} }] })],
+    ['모르는 방향 칸이 든 짝', () => encode({ ...validFile(), pairs: [{ ...PAIR, mappings: { to_courier: MAPPING, to_other: MAPPING } }] })],
+    ['열 맞춤에 칸이 하나 더', () => encode({ ...validFile(), pairs: [{ ...PAIR, mappings: { to_courier: { ...MAPPING, cells: ['값'] } } }] })],
+    ['머리글 길이가 256자 초과', () => encode({
+      ...validFile(),
+      pairs: [{ ...PAIR, mappings: { to_courier: { ...MAPPING, sourceHeaders: ['가'.repeat(257), '수취인명'] } } }],
+    })],
+    ['pairs 길이가 targetHeaders 와 다름', () => encode({
+      ...validFile(),
+      pairs: [{ ...PAIR, mappings: { to_courier: { ...MAPPING, pairs: [MAPPING.pairs[0]] } } }],
+    })],
+    ['target 이 같은 순서의 targetHeaders 와 다름', () => encode({
+      ...validFile(),
+      pairs: [{ ...PAIR, mappings: { to_courier: { ...MAPPING, pairs: [MAPPING.pairs[1], MAPPING.pairs[0]] } } }],
+    })],
+    ['source 가 sourceHeaders 밖', () => encode({
+      ...validFile(),
+      pairs: [{ ...PAIR, mappings: { to_courier: { ...MAPPING, pairs: [{ target: '고객주문번호', source: '없는열' }, MAPPING.pairs[1]] } } }],
+    })],
+  ]
+
+  it.each(INVALID_CASES)('%s 이면 예외 없이 invalid 를 돌려준다', (_name, makeBytes) => {
+    expect(parseMappingFile(makeBytes())).toEqual({ ok: false, reason: 'invalid' })
+  })
+
+  it('내려받은 파일을 그대로 읽으면 처음 만든 파일과 같은 값이다', () => {
+    const file = buildMappingFile(storeOf(pairOf('smartstore', 'cj'), pairOf('coupang', 'hanjin')))
+
+    expect(parseMappingFile(serializeMappingFile(file).slice().buffer as ArrayBuffer)).toEqual({ ok: true, file })
+  })
+
+  it('1,048,576 바이트이면 크기 검사를 통과해 꼴이 맞는 파일로 읽힌다', () => {
+    expect(parseMappingFile(paddedTo(MAPPING_FILE_MAX_BYTES))).toEqual({ ok: true, file: validFile() })
+  })
+
+  it('마켓 여섯과 택배사 여섯의 서른여섯 짝이 모두 든 파일을 읽는다', () => {
+    const markets = ['smartstore', 'coupang', '11st', 'gmarket', 'auction', 'other'] as const
+    const couriers = ['cj', 'epost', 'hanjin', 'logen', 'lotte', 'other'] as const
+    const pairs = markets.flatMap((market) => couriers.map((courier) => ({ market, courier, mappings: { to_courier: MAPPING } })))
+
+    const result = parseMappingFile(encode({ ...validFile(), pairs }))
+
+    expect(result.ok && result.file.pairs).toHaveLength(36)
+  })
+})
+
+describe('readMappingFile', () => {
+  function sizedFile(size: number, arrayBuffer: () => Promise<ArrayBuffer>): File {
+    return { size, arrayBuffer } as unknown as File
+  }
+
+  it('0 바이트 파일은 읽지 않고 invalid 이다', async () => {
+    const arrayBuffer = vi.fn(async () => new ArrayBuffer(0))
+
+    expect(await readMappingFile(sizedFile(0, arrayBuffer))).toEqual({ ok: false, reason: 'invalid' })
+    expect(arrayBuffer).not.toHaveBeenCalled()
+  })
+
+  it('1,048,577 바이트 파일은 읽지 않고 invalid 이다', async () => {
+    const arrayBuffer = vi.fn(async () => paddedTo(MAPPING_FILE_MAX_BYTES))
+
+    expect(await readMappingFile(sizedFile(MAPPING_FILE_MAX_BYTES + 1, arrayBuffer))).toEqual({ ok: false, reason: 'invalid' })
+    expect(arrayBuffer).not.toHaveBeenCalled()
+  })
+
+  it('꼴이 맞는 파일을 고르면 읽어서 파일 값을 돌려준다', async () => {
+    const file = new File([serializeMappingFile(validFile()) as BlobPart], '열맞춤_20261201.json')
+
+    expect(await readMappingFile(file)).toEqual({ ok: true, file: validFile() })
+  })
+
+  it('파일을 읽다가 실패해도 던지지 않고 invalid 이다', async () => {
+    const failing = sizedFile(10, async () => {
+      throw new Error('읽기 실패')
+    })
+
+    await expect(readMappingFile(failing)).resolves.toEqual({ ok: false, reason: 'invalid' })
   })
 })
