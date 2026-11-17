@@ -4,7 +4,7 @@ import type { Download, Page } from 'playwright'
 import { launchBrowser, newHarness, type Browser, type Harness } from './browser'
 import { clearEmulator } from './emulator'
 import type { FilePayload } from './excel'
-import { chooseMapping, clickKey, key, selectByLabel, trackDownloads, uploadTo } from './ui'
+import { chooseMapping, clickKey, fillKey, keyI2, selectByLabel, trackDownloads, uploadTo } from './ui'
 import { startStaticServer, type StaticServer } from './server'
 
 /** TC-001 의 열 맞춤(대상 열 ← 원본 열) */
@@ -65,44 +65,76 @@ export function setupAcceptanceEnv(options: { emulator?: boolean } = {}): {
   }
 }
 
-/** 01 화면에서 마켓·택배사를 고르고 두 파일을 올린 뒤 열을 맞춰 변환을 누른다 */
+/** 저장한 짝 선택 상자의 새 짝 선택지(UXDR-0003 2절) */
+export const NEW_PAIR = '새 짝 만들기'
+
+/**
+ * 01 화면에서 마켓·택배사를 고르고 두 파일을 올린 뒤 열을 맞춰 변환을 누른다.
+ * newPair 면 먼저 01.pair_select 에서 「새 짝 만들기」 를 고른다(저장한 짝이 이미 있을 때).
+ */
 export async function convertOrderNew(
   page: Page,
-  input: { order: FilePayload; template: FilePayload; market?: string; courier?: string; mapping?: Array<[string, string]> },
+  input: {
+    order: FilePayload
+    template: FilePayload
+    market?: string
+    courier?: string
+    mapping?: Array<[string, string]>
+    newPair?: boolean
+  },
 ): Promise<Download[]> {
   const downloads = trackDownloads(page)
-  await selectByLabel(page, key('01', 'market_select'), input.market ?? '스마트스토어')
-  await selectByLabel(page, key('01', 'courier_select'), input.courier ?? 'CJ대한통운')
-  await uploadTo(page, key('01', 'order_upload'), input.order)
-  await uploadTo(page, key('01', 'template_upload'), input.template)
+  if (input.newPair) await selectByLabel(page, keyI2('01', 'pair_select'), NEW_PAIR)
+  await selectByLabel(page, keyI2('01', 'market_select'), input.market ?? '스마트스토어')
+  await selectByLabel(page, keyI2('01', 'courier_select'), input.courier ?? 'CJ대한통운')
+  await uploadTo(page, keyI2('01', 'order_upload'), input.order)
+  await uploadTo(page, keyI2('01', 'template_upload'), input.template)
   for (const [target, source] of input.mapping ?? ORDER_MAPPING) {
-    await chooseMapping(page, key('01', 'mapping_panel'), target, source)
+    await chooseMapping(page, keyI2('01', 'mapping_panel'), target, source)
   }
-  await clickKey(page, key('01', 'convert_button'))
+  await clickKey(page, keyI2('01', 'convert_button'))
   return downloads
 }
 
 /** 02 화면에서 마켓·택배사를 고르고 회신 파일과 마켓 견본을 올린 뒤 열을 맞춰 변환을 누른다 */
 export async function convertReplyNew(
   page: Page,
-  input: { reply: FilePayload; template: FilePayload; market?: string; courier?: string },
+  input: {
+    reply: FilePayload
+    template: FilePayload
+    market?: string
+    courier?: string
+    mapping?: Array<[string, string]>
+    newPair?: boolean
+  },
 ): Promise<Download[]> {
   const downloads = trackDownloads(page)
-  await selectByLabel(page, key('02', 'market_select'), input.market ?? '쿠팡')
-  await selectByLabel(page, key('02', 'courier_select'), input.courier ?? '한진')
-  await uploadTo(page, key('02', 'reply_upload'), input.reply)
-  await uploadTo(page, key('02', 'template_upload'), input.template)
-  for (const [target, source] of REPLY_MAPPING) {
-    await chooseMapping(page, key('02', 'mapping_panel'), target, source)
+  if (input.newPair) await selectByLabel(page, keyI2('02', 'pair_select'), NEW_PAIR)
+  await selectByLabel(page, keyI2('02', 'market_select'), input.market ?? '쿠팡')
+  await selectByLabel(page, keyI2('02', 'courier_select'), input.courier ?? '한진')
+  await uploadTo(page, keyI2('02', 'reply_upload'), input.reply)
+  await uploadTo(page, keyI2('02', 'template_upload'), input.template)
+  for (const [target, source] of input.mapping ?? REPLY_MAPPING) {
+    await chooseMapping(page, keyI2('02', 'mapping_panel'), target, source)
   }
-  await clickKey(page, key('02', 'convert_button'))
+  await clickKey(page, keyI2('02', 'convert_button'))
   return downloads
 }
 
-/** 저장된 열 맞춤이 있는 상태에서 주문 엑셀만 올리고 고치지 않은 채 변환한다 */
-export async function convertOrderSaved(page: Page, order: FilePayload): Promise<Download[]> {
+/**
+ * 저장된 열 맞춤이 있는 상태에서 주문 엑셀만 올리고 고치지 않은 채 변환한다.
+ * pair 를 주면 먼저 01.pair_select 에서 그 짝을 고른다.
+ */
+export async function convertOrderSaved(page: Page, order: FilePayload, pair?: string): Promise<Download[]> {
   const downloads = trackDownloads(page)
-  await uploadTo(page, key('01', 'order_upload'), order)
-  await clickKey(page, key('01', 'convert_button'))
+  if (pair) await selectByLabel(page, keyI2('01', 'pair_select'), pair)
+  await uploadTo(page, keyI2('01', 'order_upload'), order)
+  await clickKey(page, keyI2('01', 'convert_button'))
   return downloads
+}
+
+/** 암호 패널의 입력란에 암호를 넣고 「파일 열기」 를 누른다(screen 01·02) */
+export async function unlockWith(page: Page, screen: '01' | '02', password: string): Promise<void> {
+  await fillKey(page, keyI2(screen, 'password_input'), password)
+  await clickKey(page, keyI2(screen, 'unlock_button'))
 }
