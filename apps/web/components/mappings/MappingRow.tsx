@@ -1,3 +1,4 @@
+import { useEffect, useId, useRef } from 'react'
 import type { JSX } from 'react'
 import { columnCountLabel, MAPPINGS_COPY, mappingsKey } from './copy'
 import type { MappingListRow } from './state'
@@ -14,22 +15,56 @@ export function MappingRow(props: {
   onDelete: () => void
 }): JSX.Element {
   const { row } = props
+  const nameId = useId()
+  const editRef = useRef<HTMLButtonElement>(null)
+  const deleteRef = useRef<HTMLButtonElement>(null)
+  // 줄을 펼친 버튼. 펼친 내용을 닫아 줄의 버튼이 다시 보이면 그 버튼으로 포커스를 돌려준다
+  const openedBy = useRef<'edit' | 'delete' | null>(null)
+  const isOpen = props.panel !== null
+
+  useEffect(() => {
+    if (isOpen || openedBy.current === null) return
+    const target = openedBy.current === 'edit' ? editRef.current : deleteRef.current
+    openedBy.current = null
+    target?.focus()
+  }, [isOpen])
+
   return (
     <li data-ux-key={mappingsKey('mapping_row')} className="flex flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
+        <div id={nameId} className="flex min-w-0 flex-col gap-1">
           <p className="break-keep font-bold">{row.pairName}</p>
           <p className="flex flex-wrap gap-x-3 text-label text-ink-muted">
             <span>{row.directionLabel}</span>
             <span className="font-mono tabular-nums">{columnCountLabel(row.columnCount)}</span>
           </p>
         </div>
-        {props.panel === null && (
+        {!isOpen && (
           <div className="flex gap-2">
-            <button type="button" data-ux-key={mappingsKey('edit_button')} className={ROW_BUTTON} onClick={props.onEdit}>
+            <button
+              ref={editRef}
+              type="button"
+              aria-describedby={nameId}
+              data-ux-key={mappingsKey('edit_button')}
+              className={ROW_BUTTON}
+              onClick={() => {
+                openedBy.current = 'edit'
+                props.onEdit()
+              }}
+            >
               {MAPPINGS_COPY.editButton}
             </button>
-            <button type="button" data-ux-key={mappingsKey('delete_button')} className={ROW_BUTTON} onClick={props.onDelete}>
+            <button
+              ref={deleteRef}
+              type="button"
+              aria-describedby={nameId}
+              data-ux-key={mappingsKey('delete_button')}
+              className={ROW_BUTTON}
+              onClick={() => {
+                openedBy.current = 'delete'
+                props.onDelete()
+              }}
+            >
               {MAPPINGS_COPY.deleteButton}
             </button>
           </div>
