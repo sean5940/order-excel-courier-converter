@@ -2,9 +2,12 @@
 // 키와 값의 꼴은 lib/mapping-store.ts 가 유지하는 v1 심볼(SavedMapping·mappingStorageKey)에서 가져와 타입 검사를 받는다.
 // v2 키(oecc.mappings.v2)는 넣지 않는다.
 import type { BrowserContext, Page } from 'playwright'
-import { MAPPING_STORE_KEY, mappingStorageKey, type SavedMapping } from '../../../lib/mapping-store'
+import { mappingStorageKey, type SavedMapping } from '../../../lib/mapping-store'
 
 export type { SavedMapping }
+
+/** test-plan 1절이 이름으로 적은 v2 키. 구현 상수를 가져오지 않고 원문 글자로 둔다(블랙박스) */
+const MAPPING_STORE_KEY = 'oecc.mappings.v2'
 
 /**
  * 이전 증분 판에서 저장한 브라우저를 흉내 낸다. 첫 문서 전에 localStorage 에 v1 값을 넣는다.

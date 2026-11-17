@@ -33,12 +33,16 @@ import {
 
 const env = setupAcceptanceEnv()
 
-/** 오류 상태에서 열 맞추기와 변환 버튼이 없고, 견본을 올려도 5초 동안 내려받기가 없다 */
-async function expectNoConversion(page: Page, downloads: Download[]) {
+/**
+ * 오류 상태에서 열 맞추기와 변환 버튼이 없고, 5초 동안 내려받기가 없다.
+ * uploadTemplate 이면 그 사이 견본을 올린다. 두 번째 증분은 저장한 짝이 있으면 견본 올리기를 숨기므로(UX-i2-01 default)
+ * 저장한 짝 상태의 빠진 열 단계에서는 올리지 않는다.
+ */
+async function expectNoConversion(page: Page, downloads: Download[], uploadTemplate = true) {
   await expectNotVisible(page, keyI2('01', 'mapping_panel'))
   await expectNotVisible(page, keyI2('01', 'convert_button'))
   const before = downloads.length
-  await uploadTo(page, keyI2('01', 'template_upload'), courierTemplateFile())
+  if (uploadTemplate) await uploadTo(page, keyI2('01', 'template_upload'), courierTemplateFile())
   await expectNoDownloadFor(downloads, before, 5_000)
 }
 
@@ -159,7 +163,7 @@ describe('UX-order-excel-courier-converter-01 주문을 택배 양식으로', ()
       await uploadTo(second, keyI2('01', 'order_upload'), makeXlsx('orders-missing.xlsx', [missingHeaders, ...missingRows]))
       await expectText(second, keyI2('01', 'error_title'), '필요한 열을 찾지 못했어요')
       await expectTextContains(second, keyI2('01', 'error_panel'), '수취인연락처')
-      await expectNoConversion(second, missingDownloads)
+      await expectNoConversion(second, missingDownloads, false)
     },
     120_000,
   )

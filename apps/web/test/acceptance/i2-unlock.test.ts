@@ -19,7 +19,6 @@ import {
   type FilePayload,
 } from './support/excel'
 import { ORDER_MAPPING, REPLY_MAPPING, convertOrderNew, setupAcceptanceEnv, unlockWith, NEW_PAIR } from './support/flows'
-import { LOCKED_DAY_KEY } from '../../lib/mapping-store'
 import { localValue } from './support/storage'
 import {
   acceptConsent,
@@ -47,9 +46,13 @@ import {
   selectByLabel,
   trackDownloads,
   uploadTo,
+  waitUntil,
 } from './support/ui'
 
 const env = setupAcceptanceEnv()
+
+/** TC-i2-010 4단계가 이름으로 적은 키. 구현 상수를 가져오지 않고 원문 글자로 둔다(블랙박스) */
+const LOCKED_DAY_KEY = 'oecc.locked_day.v1'
 
 const UNSUPPORTED_LINES = [
   '엑셀에서 암호를 풀어 다시 저장하면 바로 변환할 수 있어요.',
@@ -83,6 +86,17 @@ async function openOrderScreen(page: Page) {
 async function mapOrderAndConvert(page: Page) {
   for (const [target, source] of ORDER_MAPPING) await chooseMapping(page, keyI2('01', 'mapping_panel'), target, source)
   await clickKey(page, keyI2('01', 'convert_button'))
+}
+
+/**
+ * 「파일 열기」 를 누른 뒤 암호 입력란 값. 비워지거나(빈 문자열) 패널과 함께 DOM 에서 빠질(null) 때까지 기다린 뒤 마지막 값을 돌려준다.
+ * 누른 직후 한 번만 읽으면 화면이 입력란을 비우기 전 값을 읽을 수 있어서다. 단언은 부르는 쪽이 한다
+ */
+async function clearedPasswordValue(page: Page, screen: '01' | '02'): Promise<string | null> {
+  return waitUntil(
+    () => inputValueOf(page, keyI2(screen, 'password_input')),
+    (value) => value === null || value === '',
+  )
 }
 
 function lastEvent(recorder: Recorder, name: string, params: Record<string, string> = {}) {
@@ -236,7 +250,7 @@ describe('UX-order-excel-courier-converter-i2-01 암호 파일 열기', () => {
       await openOrderScreen(page)
       await uploadTo(page, keyI2('01', 'order_upload'), order)
       await unlockWith(page, '01', password)
-      passwordInputValues.push(await inputValueOf(page, keyI2('01', 'password_input')))
+      passwordInputValues.push(await clearedPasswordValue(page, '01'))
       await expectHidden(page, keyI2('01', 'password_panel'), 60_000)
       await uploadTo(page, keyI2('01', 'template_upload'), courierTemplateFile('택배견본-TC003.xlsx'))
       await mapOrderAndConvert(page)
@@ -251,7 +265,7 @@ describe('UX-order-excel-courier-converter-i2-01 암호 파일 열기', () => {
       await selectByLabel(page, keyI2('02', 'courier_select'), '한진')
       await uploadTo(page, keyI2('02', 'reply_upload'), reply)
       await unlockWith(page, '02', password)
-      passwordInputValues.push(await inputValueOf(page, keyI2('02', 'password_input')))
+      passwordInputValues.push(await clearedPasswordValue(page, '02'))
       await expectHidden(page, keyI2('02', 'password_panel'), 60_000)
       await uploadTo(page, keyI2('02', 'template_upload'), marketTemplateFile())
       for (const [target, source] of REPLY_MAPPING) await chooseMapping(page, keyI2('02', 'mapping_panel'), target, source)

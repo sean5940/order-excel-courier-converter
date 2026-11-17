@@ -210,7 +210,7 @@ export async function uploadTo(page: Page, selector: string, file: FilePayload):
 
 /**
  * 단언 없이 올리기를 시도하고 실패 사유(성공이면 빈 글자)를 돌려준다.
- * 올린 뒤의 화면 단언이 그 TC 의 관측값일 때 쓴다(TC-007: 실패가 locked_guide·locked_title 단언에서 드러나야 한다).
+ * 올린 뒤의 화면 단언이 그 TC 의 관측값일 때 쓴다. 지금은 uploadTo 가 이 결과를 단언한다.
  */
 export async function attemptUpload(page: Page, selector: string, file: FilePayload): Promise<string> {
   const count = await waitUntil(() => attachedCount(page, selector), (v) => v > 0)
