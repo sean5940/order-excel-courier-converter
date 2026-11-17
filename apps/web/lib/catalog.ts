@@ -22,3 +22,8 @@ export const COURIER_LABELS: Record<Courier, string> = {
 
 export type Direction = 'to_courier' | 'to_market'
 export type Feature = 'multi_market' | 'bundle'
+
+// 스텁이다. 라벨별 조사 표는 TASK-1 이 채운다.
+export function pairLabel(_market: Market, _courier: Courier): string {
+  return ''
+}

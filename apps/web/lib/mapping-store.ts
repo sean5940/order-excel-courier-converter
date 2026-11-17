@@ -1,5 +1,5 @@
 import type { Courier, Direction, Market } from './catalog'
-import { findMissingColumns, seoulDateString, type ColumnMapping } from './excel/convert'
+import { findMissingColumns, seoulDateString, type ColumnMapping, type MappingPair } from './excel/convert'
 
 export type SavedMapping = { version: 1; direction: Direction; market: Market; courier: Courier;
   mapping: ColumnMapping; savedAt: string }
@@ -89,4 +89,60 @@ export function recordConvert(now: Date, storage?: Storage): { isRepeatWithin7Da
   } catch {
     return { isRepeatWithin7Days: false }
   }
+}
+
+// 아래는 저장본 v2 스텁이다. 옮기기·저장·고치기·지우기 본문은 TASK-1 이 채운다.
+export const MAPPING_STORE_KEY = 'oecc.mappings.v2'
+export type StoredMapping = { mapping: ColumnMapping; savedAt: string }
+export type SavedPair = { id: string; market: Market; courier: Courier; lastUsedAt: string;
+  mappings: Partial<Record<Direction, StoredMapping>> }
+export type MappingStoreV2 = { version: 2; pairs: SavedPair[] }
+export type StoreFailure = { ok: false; reason: 'storage_unavailable' }
+
+export function pairId(_market: Market, _courier: Courier): string {
+  return ''
+}
+
+export function loadStore(_storage?: Storage): { ok: true; store: MappingStoreV2 } | StoreFailure {
+  return { ok: true, store: { version: 2, pairs: [] } }
+}
+
+export function listPairs(_store: MappingStoreV2): SavedPair[] {
+  return []
+}
+
+export function getStoredMapping(_store: MappingStoreV2, _id: string, _direction: Direction): StoredMapping | null {
+  return null
+}
+
+export function savePairMapping(_market: Market, _courier: Courier, _direction: Direction, _mapping: ColumnMapping,
+  _now: Date, _storage?: Storage): { ok: true; store: MappingStoreV2; pairAdded: boolean } | StoreFailure {
+  return { ok: false, reason: 'storage_unavailable' }
+}
+
+export function updatePairMapping(_id: string, _direction: Direction, _pairs: MappingPair[],
+  _storage?: Storage): { ok: true; store: MappingStoreV2 } | StoreFailure | { ok: false; reason: 'not_found' } {
+  return { ok: false, reason: 'storage_unavailable' }
+}
+
+export function deletePairMapping(_id: string, _direction: Direction,
+  _storage?: Storage): { ok: true; store: MappingStoreV2 } | StoreFailure {
+  return { ok: false, reason: 'storage_unavailable' }
+}
+
+export type StoredMatch =
+  | { kind: 'none' }
+  | { kind: 'applied'; mapping: ColumnMapping }
+  | { kind: 'missing'; columns: string[] }
+
+export function matchStored(_stored: StoredMapping | null, _sourceHeaders: string[]): StoredMatch {
+  return { kind: 'none' }
+}
+
+export const LOCKED_DAY_KEY = 'oecc.locked_day.v1'
+
+export function recordLocked(_now: Date, _storage?: Storage): void {}
+
+export function isLockedDay(_now: Date, _storage?: Storage): boolean {
+  return false
 }
