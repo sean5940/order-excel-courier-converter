@@ -13,17 +13,25 @@ import { readWorkbook, type ReadCell } from './excel'
 /** 이전 증분 Key 접두. 이번 증분에도 /pricing(03)과 잠긴 기능 버튼 둘은 이 접두 그대로다(keys.md N절) */
 export const KEY_PREFIX = 'ux.order_excel_courier_converter'
 
-/** 이번 증분 Key 접두. 변환 화면(01·02)과 저장한 열 맞춤 화면(03)이 쓴다(ADR-0002 2절 「UX Key」) */
+/** 두 번째 증분 Key 접두. 변환 화면(01·02)과 저장한 열 맞춤 화면(03)이 쓴다(ADR-0002 2절 「UX Key」) */
 export const KEY_PREFIX_I2 = 'ux.order_excel_courier_converter_i2'
 
-/** 이전 증분 Key. 화면 번호(01·02·03)와 요소 이름으로 셀렉터를 만든다. 지금은 /pricing 과 잠긴 기능 버튼에만 쓴다 */
+/** 세 번째 증분 Key 접두. 다시 올린 요소와 열 맞춤 파일 요소가 쓴다(brief 4.1~4.3) */
+export const KEY_PREFIX_I3 = 'ux.order_excel_courier_converter_i3'
+
+/** 첫 증분 Key. 화면 번호(01·02·03)와 요소 이름으로 셀렉터를 만든다. 지금은 /pricing 과 잠긴 기능 버튼에만 쓴다 */
 export function key(screen: '01' | '02' | '03', element: string): string {
   return `[data-ux-key="${KEY_PREFIX}.${screen}.${element}"]`
 }
 
-/** 이번 증분 Key. 01 주문을 택배 양식으로, 02 송장을 마켓 양식으로, 03 저장한 열 맞춤 */
+/** 두 번째 증분 Key. 01 주문을 택배 양식으로, 02 송장을 마켓 양식으로, 03 저장한 열 맞춤. 세 번째 증분이 다시 올린 요소는 keyI3 로 찾는다 */
 export function keyI2(screen: '01' | '02' | '03', element: string): string {
   return `[data-ux-key="${KEY_PREFIX_I2}.${screen}.${element}"]`
+}
+
+/** 세 번째 증분 Key. 01 주문을 택배 양식으로, 02 송장을 마켓 양식으로, 03 저장한 열 맞춤 */
+export function keyI3(screen: '01' | '02' | '03', element: string): string {
+  return `[data-ux-key="${KEY_PREFIX_I3}.${screen}.${element}"]`
 }
 
 export const CONSENT_ACCEPT = '[data-sdlc-consent=accept]'
@@ -91,6 +99,22 @@ export async function visibleText(page: Page, selector: string): Promise<string 
     return null
   } catch {
     return null
+  }
+}
+
+/** 보이는 요소마다 공백을 하나로 접은 글자를 DOM 순서대로 돌려준다 */
+export async function visibleTexts(page: Page, selector: string): Promise<string[]> {
+  try {
+    const locator = page.locator(selector)
+    const count = await locator.count()
+    const texts: string[] = []
+    for (let i = 0; i < count; i += 1) {
+      const item = locator.nth(i)
+      if (await item.isVisible()) texts.push(normalizeText(await item.innerText()) ?? '')
+    }
+    return texts
+  } catch {
+    return []
   }
 }
 
@@ -473,6 +497,24 @@ export async function expectEvent(
     found.length,
     `${name} ${JSON.stringify(params)} 수집 기록 수. 같은 이름 기록: ${JSON.stringify(eventsNamed(recorder, name).map((e) => e.params))}`,
   ).toBe(count)
+  return found
+}
+
+/**
+ * 이름과 매개변수가 맞는 수집 기록이 15초 안에 하나 이상 생긴다. 개수는 단언하지 않는다.
+ * 같은 이벤트가 여러 번 기록되는 흐름에서 기록이 실제로 났는지만 먼저 확인할 때 쓴다.
+ */
+export async function expectEventSeen(
+  recorder: Recorder,
+  name: string,
+  params: Record<string, string> = {},
+  timeout = 15_000,
+): Promise<CollectedEvent[]> {
+  const found = await waitUntil(() => eventsMatching(recorder, name, params), (v) => v.length >= 1, timeout)
+  expect(
+    found.length,
+    `${name} ${JSON.stringify(params)} 수집 기록이 하나 이상이어야 한다. 같은 이름 기록: ${JSON.stringify(eventsNamed(recorder, name).map((e) => e.params))}`,
+  ).toBeGreaterThanOrEqual(1)
   return found
 }
 
