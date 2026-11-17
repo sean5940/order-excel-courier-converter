@@ -4,6 +4,7 @@ import type { SheetData } from './read'
 
 export type MappingPair = { target: string; source: string | null }   // target 은 견본 머리글, source 는 원본 머리글(null 이면 빈 칸)
 export type ColumnMapping = { sourceHeaders: string[]; targetHeaders: string[]; pairs: MappingPair[] }
+export const EMPTY_SOURCE_LABEL = '비워 두기'   // 원본 열 선택 상자 맨 끝 선택지 글자, value 는 '' 이고 고르면 source null
 
 // 같은 의미 묶음. 머리글 하나는 묶음 하나에만 속한다
 const MEANING_GROUPS: string[][] = [

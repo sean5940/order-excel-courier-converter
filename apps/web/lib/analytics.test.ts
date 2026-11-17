@@ -56,6 +56,22 @@ describe('sanitizeParams', () => {
     expect(result).toEqual({})
   })
 
+  it('feature 가 multi_market·bundle·preset_mapping 이면 그 값이 남는다', async () => {
+    const { sanitizeParams } = await loadAnalytics()
+
+    expect(sanitizeParams({ feature: 'preset_mapping' })).toEqual({ feature: 'preset_mapping' })
+    expect(sanitizeParams({ feature: 'multi_market' })).toEqual({ feature: 'multi_market' })
+    expect(sanitizeParams({ feature: 'bundle' })).toEqual({ feature: 'bundle' })
+  })
+
+  it('feature 가 그 셋 밖의 문자열이면 그 키가 빠진다', async () => {
+    const { sanitizeParams } = await loadAnalytics()
+
+    for (const feature of ['free', 'preset', 'Preset_Mapping', '']) {
+      expect(sanitizeParams({ feature })).toEqual({})
+    }
+  })
+
   it('row_count 가 0 이상 정수이면 0 도 남는다', async () => {
     const { sanitizeParams } = await loadAnalytics()
 

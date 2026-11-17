@@ -22,6 +22,10 @@ export const COURIER_LABELS: Record<Courier, string> = {
 
 export type Direction = 'to_courier' | 'to_market'
 export type Feature = 'multi_market' | 'bundle'
+export type PreregisterFeature = Feature | 'preset_mapping'
+
+export const PRESET_MARKET_LABELS: Record<Market, string> = { ...MARKET_LABELS, other: '기타 마켓' }
+export const PRESET_COURIER_LABELS: Record<Courier, string> = { ...COURIER_LABELS, other: '기타 택배사' }
 
 // 마켓 라벨 끝소리에 맞춘 조사. 라벨이 고정이라 표로 둔다
 const PAIR_JOSA: Record<Market, string> = {

@@ -1,4 +1,4 @@
-import type { Feature } from './catalog'
+import type { PreregisterFeature } from './catalog'
 import { track } from './analytics'
 
 const EMAIL_MAX_LENGTH = 254
@@ -17,7 +17,7 @@ export function isValidEmail(value: string): boolean {
 
 export type PreregisterResult = { ok: true } | { ok: false; reason: 'invalid_email' | 'network' }
 
-export function buildCommitBody(projectId: string, docId: string, email: string, feature: Feature): unknown {
+export function buildCommitBody(projectId: string, docId: string, email: string, feature: PreregisterFeature): unknown {
   return {
     writes: [
       {
@@ -59,7 +59,7 @@ async function findTarget(signal: AbortSignal): Promise<Target> {
   return { base: PRODUCTION_BASE, projectId: config.projectId, apiKey: config.apiKey }
 }
 
-export async function submitPreregistration(email: string, feature: Feature,
+export async function submitPreregistration(email: string, feature: PreregisterFeature,
   opts?: { timeoutMs?: number /* 기본 10000 */ }): Promise<PreregisterResult> {
   const trimmed = email.trim()
   if (!isValidEmail(trimmed)) return { ok: false, reason: 'invalid_email' }
