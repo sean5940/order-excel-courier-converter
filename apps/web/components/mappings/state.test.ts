@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ColumnMapping } from '../../lib/excel/convert'
 import {
+  deletePairMapping,
   loadStore,
   MAPPING_STORE_KEY,
   mappingStorageKey,
@@ -9,7 +10,7 @@ import {
   type SavedMapping,
   type SavedPair,
 } from '../../lib/mapping-store'
-import { initialState, listRows, reducer, viewOf, type MappingsState } from './state'
+import { initialState, listRows, reducer, viewOf, type MappingsState, type RowKey } from './state'
 
 function fakeStorage(initial: Record<string, string> = {}): Storage {
   const map = new Map(Object.entries(initial))
@@ -17,6 +18,17 @@ function fakeStorage(initial: Record<string, string> = {}): Storage {
     getItem: (key: string) => map.get(key) ?? null,
     setItem: (key: string, value: string) => {
       map.set(key, value)
+    },
+  } as unknown as Storage
+}
+
+// 읽기는 되고 쓰기만 막힌 저장 공간
+function readOnlyStorage(initial: Record<string, string>): Storage {
+  const map = new Map(Object.entries(initial))
+  return {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: () => {
+      throw new Error('quota')
     },
   } as unknown as Storage
 }
@@ -66,9 +78,13 @@ function pairOf(over: Partial<SavedPair> = {}): SavedPair {
   }
 }
 
-function storageWith(...pairs: SavedPair[]): Storage {
+function storeItem(...pairs: SavedPair[]): Record<string, string> {
   const store: MappingStoreV2 = { version: 2, pairs }
-  return fakeStorage({ [MAPPING_STORE_KEY]: JSON.stringify(store) })
+  return { [MAPPING_STORE_KEY]: JSON.stringify(store) }
+}
+
+function storageWith(...pairs: SavedPair[]): Storage {
+  return fakeStorage(storeItem(...pairs))
 }
 
 function opened(storage: Storage): MappingsState {
@@ -134,5 +150,57 @@ describe('저장한 열 맞춤 목록', () => {
 
     expect(viewOf(state)).toBe('error')
     expect(state).toEqual({ view: 'error' })
+  })
+})
+
+const SMARTSTORE_CJ = pairId('smartstore', 'cj')
+const COURIER_ROW: RowKey = { pairId: SMARTSTORE_CJ, direction: 'to_courier' }
+const MARKET_ROW: RowKey = { pairId: SMARTSTORE_CJ, direction: 'to_market' }
+
+const BOTH_DIRECTIONS = pairOf({
+  mappings: {
+    to_courier: { mapping: TO_COURIER, savedAt: '2026-11-12T00:00:00.000Z' },
+    to_market: { mapping: TO_MARKET, savedAt: '2026-11-10T00:00:00.000Z' },
+  },
+})
+
+function deleted(state: MappingsState, key: RowKey, storage: Storage): MappingsState {
+  const confirming = reducer(state, { type: 'delete_opened', key })
+  return reducer(confirming, { type: 'delete_done', result: deletePairMapping(key.pairId, key.direction, storage) })
+}
+
+describe('줄 안 지우기', () => {
+  it('지우기 확인을 열었다가 그대로 두기를 누르면 확인이 닫히고 목록은 그대로다', () => {
+    const before = opened(storageWith(BOTH_DIRECTIONS))
+    const confirming = reducer(before, { type: 'delete_opened', key: COURIER_ROW })
+
+    expect(reducer(confirming, { type: 'delete_closed' })).toEqual(before)
+  })
+
+  it('두 방향을 저장한 짝에서 한 방향을 지우면 그 줄만 사라지고 다른 방향 줄은 남는다', () => {
+    const storage = storageWith(BOTH_DIRECTIONS)
+
+    expect(rowsOf(deleted(opened(storage), COURIER_ROW, storage)).map((row) => row.directionLabel)).toEqual(['송장을 마켓 양식으로'])
+  })
+
+  it('마지막 줄을 지우면 빈 상태가 된다', () => {
+    const storage = storageWith(pairOf())
+
+    expect(viewOf(deleted(opened(storage), COURIER_ROW, storage))).toBe('empty')
+  })
+
+  it('저장 공간 쓰기가 막혀 지우지 못하면 확인을 연 채 오류를 표시하고 목록은 그대로다', () => {
+    const storage = readOnlyStorage(storeItem(BOTH_DIRECTIONS))
+    const before = opened(storage)
+    const after = deleted(before, COURIER_ROW, storage)
+
+    expect(after).toEqual({ ...before, open: { kind: 'delete', key: COURIER_ROW, failed: true } })
+  })
+
+  it('한 줄의 확인을 연 채 다른 줄의 지우기를 누르면 앞 줄 확인이 닫히고 새 줄만 열린다', () => {
+    const first = reducer(opened(storageWith(BOTH_DIRECTIONS)), { type: 'delete_opened', key: COURIER_ROW })
+    const second = reducer(first, { type: 'delete_opened', key: MARKET_ROW })
+
+    expect(second.view === 'ready' && second.open).toEqual({ kind: 'delete', key: MARKET_ROW, failed: false })
   })
 })
