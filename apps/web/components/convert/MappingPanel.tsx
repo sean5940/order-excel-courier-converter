@@ -1,7 +1,7 @@
 import { useId, type JSX } from 'react'
 import type { Direction } from '../../lib/catalog'
 import { marketVisibleTargets, type ColumnMapping } from '../../lib/excel/convert'
-import { COMMON_COPY, uxKey, type ScreenCopy } from './copy'
+import { COMMON_COPY, uxKey, uxKeyOf01, type ScreenCopy } from './copy'
 import { columnLetter } from './state'
 
 const SELECT =
@@ -13,6 +13,8 @@ export function MappingPanel(props: {
   direction: Direction
   mapping: ColumnMapping
   busy: boolean
+  // 「새 짝 만들기」 로 연 패널의 저장 안내(newPairNoteOf)
+  note: 'new' | 'same' | null
   onChange: (index: number, source: string | null) => void
 }): JSX.Element {
   const { copy, mapping } = props
@@ -57,6 +59,11 @@ export function MappingPanel(props: {
           </li>
         ))}
       </ul>
+      {props.note !== null && (
+        <p data-ux-key={uxKeyOf01(copy, 'new_pair_note')} className="text-label text-ink-muted">
+          {props.note === 'new' ? COMMON_COPY.newPairNote : COMMON_COPY.samePairNote}
+        </p>
+      )}
     </section>
   )
 }

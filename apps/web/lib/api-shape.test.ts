@@ -30,12 +30,8 @@ type Direction = 'to_courier' | 'to_market'
 type Feature = 'multi_market' | 'bundle'
 type SheetData = { fileName: string; headers: string[]; rows: string[][] }
 type ReadError = { kind: 'not_excel' } | { kind: 'encrypted' } | { kind: 'encrypted_unsupported' } | { kind: 'no_rows' }
-// ReadResult·TemplateResult 는 encrypted_unsupported 를 뺀다. TASK-1 이 read.ts 의 좁힘을 걷을 때 같이 사본으로 되돌린다.
-type ReadResult = { ok: true; sheet: SheetData } | { ok: false; error: Exclude<ReadError, { kind: 'encrypted_unsupported' }> }
-type TemplateResult = {
-  ok: true
-  headers: string[]
-} | { ok: false; error: Exclude<ReadError, { kind: 'no_rows' } | { kind: 'encrypted_unsupported' }> }
+type ReadResult = { ok: true; sheet: SheetData } | { ok: false; error: ReadError }
+type TemplateResult = { ok: true; headers: string[] } | { ok: false; error: Exclude<ReadError, { kind: 'no_rows' }> }
 type EncryptionKind = 'agile' | 'unsupported'
 type UnlockResult = { ok: true; data: ArrayBuffer } | { ok: false; reason: 'wrong_password' | 'unsupported' }
 type MappingPair = { target: string; source: string | null }
@@ -48,10 +44,6 @@ type SavedMapping = {
   mapping: ColumnMapping
   savedAt: string
 }
-type SavedMatch =
-  | { kind: 'none' }
-  | { kind: 'applied'; mapping: ColumnMapping }
-  | { kind: 'missing'; columns: string[] }
 type StoredMapping = { mapping: ColumnMapping; savedAt: string }
 type SavedPair = {
   id: string
@@ -131,11 +123,6 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<MappingStore.SavedMapping>().toEqualTypeOf<SavedMapping>()
     expectTypeOf<typeof MappingStore.mappingStorageKey>().toEqualTypeOf<(direction: Direction) => string>()
     expectTypeOf<typeof MappingStore.loadMapping>().toEqualTypeOf<(direction: Direction, storage?: Storage) => SavedMapping | null>()
-    expectTypeOf<typeof MappingStore.saveMapping>().toEqualTypeOf<(entry: SavedMapping, storage?: Storage) => void>()
-    expectTypeOf<MappingStore.SavedMatch>().toEqualTypeOf<SavedMatch>()
-    expectTypeOf<typeof MappingStore.matchSaved>().toEqualTypeOf<
-      (saved: SavedMapping | null, market: Market, courier: Courier, sourceHeaders: string[]) => SavedMatch
-    >()
     expectTypeOf<typeof MappingStore.FIRST_CONVERT_KEY>().toEqualTypeOf<'oecc.first_convert.v1'>()
     expectTypeOf<typeof MappingStore.recordConvert>().toEqualTypeOf<(now: Date, storage?: Storage) => { isRepeatWithin7Days: boolean }>()
     expectTypeOf<typeof MappingStore.MAPPING_STORE_KEY>().toEqualTypeOf<'oecc.mappings.v2'>()

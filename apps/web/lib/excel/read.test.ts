@@ -31,6 +31,26 @@ function cfbWithStream(name: string): ArrayBuffer {
   return toArrayBuffer(new Uint8Array([...CFB_SIGNATURE, ...new Array(64).fill(0), ...nameBytes, 0, 0]))
 }
 
+// xlsx 타입은 CFB 를 any 로 둬서 이 시험이 쓰는 멤버만 적는다
+type CfbContainer = { FileIndex: unknown[] }
+const CFB = XLSX.CFB as {
+  write: (container: CfbContainer, options: { type: 'buffer'; fileType: 'cfb' }) => Uint8Array
+  utils: {
+    cfb_new: () => CfbContainer
+    cfb_add: (container: CfbContainer, path: string, content: Uint8Array) => unknown
+    cfb_del: (container: CfbContainer, path: string) => boolean
+  }
+}
+
+/** EncryptionInfo 판이 3.2 인 Standard 암호 파일. 내용은 읽지 않아 0 으로 채운다 */
+function standardEncrypted(): ArrayBuffer {
+  const container = CFB.utils.cfb_new()
+  CFB.utils.cfb_add(container, '/EncryptionInfo', new Uint8Array([3, 0, 2, 0, 0x24, 0, 0, 0, ...new Array(32).fill(0)]))
+  CFB.utils.cfb_add(container, '/EncryptedPackage', new Uint8Array(24))
+  CFB.utils.cfb_del(container, '/\u0001Sh33tJ5')
+  return toArrayBuffer(CFB.write(container, { type: 'buffer', fileType: 'cfb' }))
+}
+
 describe('isEncryptedWorkbook', () => {
   it('CFB 컨테이너 안에 EncryptionInfo 스트림 이름이 있으면 참이다', () => {
     expect(isEncryptedWorkbook(cfbWithStream('EncryptionInfo'))).toBe(true)
@@ -64,6 +84,13 @@ describe('parseDataFile', () => {
     expect(parseDataFile(encryptedFixture(), 'encrypted-smartstore.xlsx')).toEqual({
       ok: false,
       error: { kind: 'encrypted' },
+    })
+  })
+
+  it('Standard 3.2 방식 암호 파일이면 encrypted_unsupported 로 알린다', () => {
+    expect(parseDataFile(standardEncrypted(), 'standard.xlsx')).toEqual({
+      ok: false,
+      error: { kind: 'encrypted_unsupported' },
     })
   })
 

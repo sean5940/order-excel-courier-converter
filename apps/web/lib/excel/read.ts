@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx'
+import { encryptionKind } from './decrypt'
 
 export type SheetData = { fileName: string; headers: string[]; rows: string[][] }
 export type ReadError =
@@ -6,9 +7,7 @@ export type ReadError =
   | { kind: 'encrypted' }
   | { kind: 'encrypted_unsupported' }
   | { kind: 'no_rows' }
-// TASK-1 이 readTable 에서 encrypted_unsupported 를 돌려주기 시작할 때 이 좁힘을 걷는다(state.ts 의 Issue.kind 가 아직 모른다)
-type ReadFailure = Exclude<ReadError, { kind: 'encrypted_unsupported' }>
-export type ReadResult = { ok: true; sheet: SheetData } | { ok: false; error: ReadFailure }
+export type ReadResult = { ok: true; sheet: SheetData } | { ok: false; error: ReadError }
 
 const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04]
 const CFB_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
@@ -17,25 +16,14 @@ function startsWith(bytes: Uint8Array, signature: number[]): boolean {
   return signature.every((value, index) => bytes[index] === value)
 }
 
-function utf16le(text: string): number[] {
-  return [...text].flatMap((char) => [char.charCodeAt(0), 0])
-}
-
-function includesBytes(bytes: Uint8Array, pattern: number[]): boolean {
-  for (let start = 0; start + pattern.length <= bytes.length; start += 1) {
-    if (pattern.every((value, offset) => bytes[start + offset] === value)) return true
-  }
-  return false
-}
-
 export function isEncryptedWorkbook(data: ArrayBuffer): boolean {
-  const bytes = new Uint8Array(data)
-  if (!startsWith(bytes, CFB_SIGNATURE)) return false
-  return includesBytes(bytes, utf16le('EncryptionInfo')) || includesBytes(bytes, utf16le('EncryptedPackage'))
+  return encryptionKind(data) !== null
 }
 
 type RawTable = { headers: string[]; rows: string[][] }
-type TableResult = { ok: true; table: RawTable } | { ok: false; error: { kind: 'not_excel' } | { kind: 'encrypted' } }
+type TableResult =
+  | { ok: true; table: RawTable }
+  | { ok: false; error: { kind: 'not_excel' } | { kind: 'encrypted' } | { kind: 'encrypted_unsupported' } }
 
 function readTable(data: ArrayBuffer): TableResult {
   const bytes = new Uint8Array(data)
@@ -43,7 +31,8 @@ function readTable(data: ArrayBuffer): TableResult {
   if (!startsWith(bytes, ZIP_SIGNATURE) && !startsWith(bytes, CFB_SIGNATURE)) {
     return { ok: false, error: { kind: 'not_excel' } }
   }
-  if (isEncryptedWorkbook(data)) return { ok: false, error: { kind: 'encrypted' } }
+  const kind = encryptionKind(data)
+  if (kind !== null) return { ok: false, error: { kind: kind === 'agile' ? 'encrypted' : 'encrypted_unsupported' } }
 
   let book: XLSX.WorkBook
   try {
@@ -77,7 +66,7 @@ export function parseDataFile(data: ArrayBuffer, fileName: string): ReadResult {
 }
 
 export function parseTemplateFile(data: ArrayBuffer, _fileName: string):
-  { ok: true; headers: string[] } | { ok: false; error: Exclude<ReadFailure, { kind: 'no_rows' }> } {
+  { ok: true; headers: string[] } | { ok: false; error: Exclude<ReadError, { kind: 'no_rows' }> } {
   const result = readTable(data)
   if (!result.ok) return result
   // 견본에 머리글이 하나도 없으면 오류 종류가 둘뿐이라 not_excel 로 둔다
