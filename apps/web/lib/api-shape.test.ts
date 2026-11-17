@@ -30,12 +30,8 @@ type Direction = 'to_courier' | 'to_market'
 type Feature = 'multi_market' | 'bundle'
 type SheetData = { fileName: string; headers: string[]; rows: string[][] }
 type ReadError = { kind: 'not_excel' } | { kind: 'encrypted' } | { kind: 'encrypted_unsupported' } | { kind: 'no_rows' }
-// ReadResult·TemplateResult 는 encrypted_unsupported 를 뺀다. TASK-1 이 read.ts 의 좁힘을 걷을 때 같이 사본으로 되돌린다.
-type ReadResult = { ok: true; sheet: SheetData } | { ok: false; error: Exclude<ReadError, { kind: 'encrypted_unsupported' }> }
-type TemplateResult = {
-  ok: true
-  headers: string[]
-} | { ok: false; error: Exclude<ReadError, { kind: 'no_rows' } | { kind: 'encrypted_unsupported' }> }
+type ReadResult = { ok: true; sheet: SheetData } | { ok: false; error: ReadError }
+type TemplateResult = { ok: true; headers: string[] } | { ok: false; error: Exclude<ReadError, { kind: 'no_rows' }> }
 type EncryptionKind = 'agile' | 'unsupported'
 type UnlockResult = { ok: true; data: ArrayBuffer } | { ok: false; reason: 'wrong_password' | 'unsupported' }
 type MappingPair = { target: string; source: string | null }

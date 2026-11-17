@@ -30,7 +30,7 @@ export function IssuePanel(props: { copy: ScreenCopy; issue: Issue; busy: boolea
     />
   )
 
-  if (issue.kind === 'encrypted') {
+  if (issue.kind === 'encrypted' || issue.kind === 'encrypted_unsupported') {
     return (
       <section role="alert" data-ux-key={savedOrLockedKey(copy, 'locked_guide')} className={PANEL}>
         <div className="flex items-center gap-2">

@@ -6,7 +6,7 @@ import { matchSaved, type SavedMapping } from '../../lib/mapping-store'
 
 export type FileSlot = 'data' | 'template'
 export type Issue =
-  | { kind: 'not_excel' | 'no_rows' | 'encrypted'; from: FileSlot }
+  | { kind: 'not_excel' | 'no_rows' | 'encrypted' | 'encrypted_unsupported'; from: FileSlot }
   | { kind: 'missing_columns'; from: 'data'; columns: string[] }
 export type TemplateResult = ReturnType<typeof parseTemplateFile>
 
