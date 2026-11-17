@@ -7,9 +7,13 @@ import { pathToFileURL } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import type { Page } from 'playwright'
 import { setupAcceptanceEnv } from './support/flows'
-import { expectedSiteOrigin, fetchResource, metaContents, OG_PNG_PATH, OG_SOURCE_HTML, pngSize, readMetas } from './support/html'
+import { fetchResource, findTitleBoxes, metaContents, OG_PNG_PATH, OG_SOURCE_HTML, pngSize, readMetas } from './support/html'
+import { readReleaseFile } from './support/release'
 
 const env = setupAcceptanceEnv()
+
+/** 운영 주소. 배포용 빌드 사본(.ultra/out-release)이 이 주소로 og:image 를 만든다 */
+const SITE_ORIGIN = 'https://songjang-excel.web.app'
 
 const OG_WIDTH = 1200
 const OG_HEIGHT = 630
@@ -20,35 +24,6 @@ function parseUrl(value: string): URL | null {
     return new URL(value)
   } catch {
     return null
-  }
-}
-
-type TitleBox = { left: number; top: number; right: number; bottom: number; width: number; height: number; shown: boolean }
-
-/**
- * 글자가 정확히 제목 글자인 요소 가운데 가장 깊은 것(같은 글자인 자식 요소가 없는 것)의 상자와 숨김 여부.
- * `<h1><span>송장</span> 엑셀 변환기</h1>` 처럼 글자 일부를 자식으로 감싼 마크업도 h1 을 찾는다.
- * 브라우저 안에서 도는 함수라 바깥 변수를 쓰지 않는다
- */
-async function findTitleBoxes(page: Page, text: string): Promise<TitleBox[]> {
-  try {
-    return await page.evaluate((target) => {
-      const boxes: TitleBox[] = []
-      const textOf = (node: Element) => (node.textContent ?? '').replace(/\s+/g, ' ').trim()
-      for (const element of Array.from(document.body?.querySelectorAll('*') ?? [])) {
-        if (textOf(element) !== target) continue
-        if (Array.from(element.children).some((child) => textOf(child) === target)) continue
-        const rect = element.getBoundingClientRect()
-        // opacity 는 조상 것이 곱해져서 보이는 정도가 정해진다
-        let opacity = 1
-        for (let node: Element | null = element; node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity)
-        const shown = getComputedStyle(element).visibility === 'visible' && opacity > 0
-        boxes.push({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height, shown })
-      }
-      return boxes
-    }, text)
-  } catch {
-    return []
   }
 }
 
@@ -96,13 +71,15 @@ describe('UX-order-excel-courier-converter-i3 Open Graph', () => {
     'TC-order-excel-courier-converter-i3-008 색인 페이지가 같은 사이트 절대 주소의 1200×630 Open Graph 이미지를 가리킨다',
     async () => {
       const base = env.server().baseUrl
-      const origin = new URL(expectedSiteOrigin()).origin
+      const origin = SITE_ORIGIN
 
       // 색인 페이지 셋: og:image 한 개가 사이트 절대 주소이고 크기·카드 메타가 맞다
-      for (const path of ['/', '/reverse', '/pricing']) {
+      // 메타는 운영 주소로 만든 배포용 빌드 사본에서 읽고, 이미지 요청은 시험 빌드의 정적 서버에 한다
+      const releaseHtml = { '/': 'index.html', '/reverse': 'reverse/index.html', '/pricing': 'pricing/index.html' }
+      for (const [path, file] of Object.entries(releaseHtml)) {
         const html = await fetchResource(`${base}${path}`)
         expect(html.status, `${path} 응답 상태`).toBe(200)
-        const metas = readMetas(html.body.toString('utf8'))
+        const metas = readMetas(readReleaseFile(file))
         const images = metaContents(metas, 'og:image')
         expect(images.length, `${path} 의 og:image 개수`).toBe(1)
         const image = images[0] ?? ''
