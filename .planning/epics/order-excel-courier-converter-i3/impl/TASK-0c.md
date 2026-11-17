@@ -64,3 +64,11 @@ superseded-by: null
 - V3: `ultra.config.json` gates 의 테스트 줄이 `unit` job 의 `run:` 과 글자 그대로 같다. 고치지 않았다.
 - V4: `on:` 아래는 `workflow_dispatch:` 하나다. `pull_request`·`push` 는 파일에 없다.
 - V5: 바뀐 경로는 `.github/workflows/ci.yml` 과 이 구현 문서다(판정 요약 D1).
+
+### 재개 확인 (2026-11-18, CI 단위 시험 red 막힘 뒤)
+
+- 막힘 근거: 옛 head `5dcb280` 의 `CIC-0013 단위 시험` job 에서 `lib/excel/decrypt.test.ts > unlockWorkbook` 이 실패했다.
+- 지금 head 는 하네스가 epic root(`279497d`, TASK-0a 머지)를 합친 `797b1dd` 다. `git diff --stat 5dcb280 797b1dd` 에 `decrypt.test.ts`·`lib/excel/decrypt.ts` 는 없다. 이 task 의 diff(`ci.yml`)도 시험 코드를 건드리지 않는다.
+- `unlockWorkbook` 묶음은 `{ timeout: 30_000 }` 을 건 CPU 무거운 암호 해제 시험이다. 같은 코드로 다시 돌리니 통과했다. 드레인 워커 둘이 동시에 게이트를 돌릴 때 부하로 시간을 넘긴 것으로 판단하고 ci.yml·시험은 고치지 않았다(시험 코드는 이 task 범위 밖).
+- 게이트: `bash ~/.ai-config/scripts/ultra/gate_verify.sh --base origin/epic/order-excel-courier-converter-i3` → `GATE_VERIFY_RESULT=green checks=5 sha=797b1dd`
+- 테스트: 없음(새로 쓴 시험 없음)
