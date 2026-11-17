@@ -44,6 +44,11 @@ export function suggestMapping(sourceHeaders: string[], targetHeaders: string[])
   ]
 
   const pairs = targetHeaders.map((target): MappingPair => {
+    // 품목명은 원본에 상품명이 있으면 같은 뜻의 다른 열이나 이미 쓴 열인지와 상관없이 상품명을 고른다(ADR-0004 6절).
+    // 쓴 열로 표시하지 않는다. 표시하면 뒤에 오는 견본 「상품명」 칸이 같은 이름의 원본을 못 고르고 상품번호로 밀린다
+    if (target === '품목명' && sourceHeaders.includes('상품명')) {
+      return { target, source: '상품명' }
+    }
     // 이미 쓴 원본은 가능하면 피하되, 쓸 수 있는 원본이 없으면 다시 쓴다
     for (const allowUsed of [false, true]) {
       for (const stage of stages) {

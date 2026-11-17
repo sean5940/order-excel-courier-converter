@@ -1,15 +1,16 @@
 'use client'
 
-import { useEffect, useReducer, useRef } from 'react'
+import { useCallback, useEffect, useReducer, useRef } from 'react'
 import type { JSX } from 'react'
 import { track } from '../lib/analytics'
-import type { Direction } from '../lib/catalog'
+import type { Courier, Direction, Market } from '../lib/catalog'
 import { downloadBytes } from '../lib/download'
 import { convertInChunks, resultFileName, writeWorkbook } from '../lib/excel/convert'
 import { encryptionKind, unlockWorkbook } from '../lib/excel/decrypt'
 import { parseDataFile, readFile } from '../lib/excel/read'
 import { isImportDay, isLockedDay, listPairs, loadStore, recordConvert, recordLocked, savePairMapping } from '../lib/mapping-store'
 import { requestPersistenceOnce } from '../lib/persist'
+import { isOfferDay, recordOffer } from '../lib/preset'
 import { ConvertAction } from './convert/ConvertAction'
 import { COMMON_COPY, SCREEN_COPY, uxKey } from './convert/copy'
 import { completionEvents, shouldTrackOffer } from './convert/events'
@@ -25,12 +26,14 @@ import {
   screenReducer,
   showsMarketCourier,
   showsPairSelect,
+  showsPresetOffer,
   showsSavedNotice,
   showsTemplateUpload,
 } from './convert/state'
 import { StepTabs } from './convert/StepTabs'
 import { ExportOffer } from './ExportOffer'
 import { PasswordPanel } from './PasswordPanel'
+import { PresetOffer } from './PresetOffer'
 
 // UploadButton 의 파일 입력란과 같은 형식만 고르게 한다
 const DATA_ACCEPT =
@@ -43,6 +46,15 @@ export function ConvertScreen(props: { direction: Direction }): JSX.Element {
   const viewTracked = useRef(false)
   // 결과 패널은 파일을 올릴 때마다 사라졌다 다시 그려지므로 알림을 보냈는지는 화면이 떠 있는 동안 여기에 둔다
   const offerSent = useRef(false)
+  // 견본 매핑 안내 패널은 파일·짝이 바뀔 때마다 다시 마운트되므로 preset_offer 를 보냈는지도 여기에 둔다
+  const presetSent = useRef(false)
+  // 안내를 본 날은 패널이 보일 때마다 적고 preset_offer 는 이 화면에서 한 번만 보낸다
+  const onPresetShown = useCallback((market: Market, courier: Courier) => {
+    recordOffer(new Date())
+    if (presetSent.current) return
+    presetSent.current = true
+    track({ name: 'preset_offer', params: { market, courier } })
+  }, [])
   const lockedBytes = useRef<ArrayBuffer | null>(null)
   // 암호 패널의 「다른 파일 올리기」 가 여는 원본 파일 입력란
   const otherFile = useRef<HTMLInputElement>(null)
@@ -127,6 +139,7 @@ export function ConvertScreen(props: { direction: Direction }): JSX.Element {
         repeatWithin7Days: recordConvert(now).isRepeatWithin7Days,
         lockedDay: isLockedDay(now),
         importDay: isImportDay(now),
+        offerDay: isOfferDay(now),
         pairAdded: saved.ok && saved.pairAdded,
       })
       for (const event of events) track(event)
@@ -139,6 +152,7 @@ export function ConvertScreen(props: { direction: Direction }): JSX.Element {
   const { data, mapping, issue, progress, locked } = state
   // 암호 파일을 여는 동안에도 다른 파일을 고르지 못하게 잠근다
   const busy = progress !== null || locked?.status === 'opening'
+  const ready = issue === null && data !== null && mapping !== null
   return (
     <div className="mt-4 flex flex-col gap-4">
       <div className="flex flex-col gap-2">
@@ -193,24 +207,30 @@ export function ConvertScreen(props: { direction: Direction }): JSX.Element {
           onRemap={() => dispatch({ type: 'remap_started' })}
         />
       )}
-      {issue === null && data !== null && mapping !== null && (
-        <>
-          {showsSavedNotice(state) ? (
-            <SavedNotice copy={copy} mapping={mapping} busy={busy} onEdit={() => dispatch({ type: 'edit_opened' })} />
-          ) : (
-            <MappingPanel
-              copy={copy}
-              direction={direction}
-              mapping={mapping}
-              busy={busy}
-              note={newPairNoteOf(state)}
-              onChange={(index, source) => dispatch({ type: 'pair_changed', index, source })}
-            />
-          )}
-          <ConvertAction copy={copy} progress={progress} onConvert={convert} />
-          {state.result !== null && <ExportOffer direction={direction} pairCount={state.result.pairCount} />}
-        </>
+      {ready &&
+        (showsSavedNotice(state) ? (
+          <SavedNotice copy={copy} mapping={mapping} busy={busy} onEdit={() => dispatch({ type: 'edit_opened' })} />
+        ) : (
+          <MappingPanel
+            copy={copy}
+            direction={direction}
+            mapping={mapping}
+            busy={busy}
+            note={newPairNoteOf(state)}
+            onChange={(index, source) => dispatch({ type: 'pair_changed', index, source })}
+          />
+        ))}
+      {/* 형제 순서를 고정해 두면 견본을 올려 열 맞추기 패널이 끼어들어도 견본 매핑 패널을 다시 마운트하지 않는다 */}
+      {showsPresetOffer(state) && (
+        <PresetOffer
+          key={`${state.market}:${state.courier}:${state.uploadSeq}`}
+          market={state.market}
+          courier={state.courier}
+          onShown={onPresetShown}
+        />
       )}
+      {ready && <ConvertAction copy={copy} progress={progress} onConvert={convert} />}
+      {ready && state.result !== null && <ExportOffer direction={direction} pairCount={state.result.pairCount} />}
     </div>
   )
 }
