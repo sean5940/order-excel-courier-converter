@@ -10,7 +10,8 @@
     "test:acceptance": "firebase emulators:exec --only firestore --project demo-order-excel-courier-converter \"vitest run test/acceptance --reporter=default --reporter=json --outputFile.json=.ultra/acceptance-report.json\"",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --exclude 'test/acceptance/**'"
+    "test": "vitest run --exclude 'test/acceptance/**'",
+    "og:image": "node scripts/og-image/render.mjs"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
