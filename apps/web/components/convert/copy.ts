@@ -42,6 +42,9 @@ export const COMMON_COPY = {
   editMapping: '열 맞춤 고치기',
   mappingsLink: '저장한 열 맞춤 관리',
   rowCount: (count: number) => `${count}행`,
+  resultTitle: '변환한 파일을 내려받았어요',
+  exportNote: '브라우저가 저장한 열 맞춤을 지울 수 있어요. 파일로 받아 두면 다른 PC 에서도 그대로 쓸 수 있어요.',
+  exportButton: '열 맞춤 파일 내려받기',
 } as const
 
 export type ScreenCopy = {

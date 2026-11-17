@@ -8,9 +8,11 @@ import { downloadBytes } from '../lib/download'
 import { convertInChunks, resultFileName, writeWorkbook } from '../lib/excel/convert'
 import { encryptionKind, unlockWorkbook } from '../lib/excel/decrypt'
 import { parseDataFile, readFile } from '../lib/excel/read'
-import { isLockedDay, listPairs, loadStore, recordConvert, recordLocked, savePairMapping } from '../lib/mapping-store'
+import { isImportDay, isLockedDay, listPairs, loadStore, recordConvert, recordLocked, savePairMapping } from '../lib/mapping-store'
+import { requestPersistenceOnce } from '../lib/persist'
 import { ConvertAction } from './convert/ConvertAction'
 import { COMMON_COPY, SCREEN_COPY, uxKey } from './convert/copy'
+import { completionEvents, shouldTrackOffer } from './convert/events'
 import { FilePanel } from './convert/FilePanel'
 import { IssuePanel } from './convert/IssuePanel'
 import { MappingPanel } from './convert/MappingPanel'
@@ -27,6 +29,7 @@ import {
   showsTemplateUpload,
 } from './convert/state'
 import { StepTabs } from './convert/StepTabs'
+import { ExportOffer } from './ExportOffer'
 import { PasswordPanel } from './PasswordPanel'
 
 // UploadButton 의 파일 입력란과 같은 형식만 고르게 한다
@@ -38,6 +41,8 @@ export function ConvertScreen(props: { direction: Direction }): JSX.Element {
   const copy = SCREEN_COPY[direction]
   const [state, dispatch] = useReducer(screenReducer, direction, initialState)
   const viewTracked = useRef(false)
+  // 결과 패널은 파일을 올릴 때마다 사라졌다 다시 그려지므로 알림을 보냈는지는 화면이 떠 있는 동안 여기에 둔다
+  const offerSent = useRef(false)
   const lockedBytes = useRef<ArrayBuffer | null>(null)
   // 암호 패널의 「다른 파일 올리기」 가 여는 원본 파일 입력란
   const otherFile = useRef<HTMLInputElement>(null)
@@ -50,6 +55,14 @@ export function ConvertScreen(props: { direction: Direction }): JSX.Element {
     viewTracked.current = true
     track({ name: 'upload_view', params: { direction } })
   }, [direction])
+
+  // 결과 패널을 그린 뒤에 돌아서 convert_complete 등 변환 완료 이벤트보다 늦게 기록된다
+  useEffect(() => {
+    const pairCount = state.result?.pairCount ?? 0
+    if (!shouldTrackOffer(offerSent.current, pairCount)) return
+    offerSent.current = true
+    track({ name: 'mapping_export_offer', params: { place: 'result', pair_count: pairCount } })
+  }, [state.result])
 
   // 암호 표지는 파일을 읽기 전에 본다. 암호 파일이면 고를 때마다 file_locked 를 한 번 보내고 그날 날짜를 적는다
   async function readData(file: File) {
@@ -103,12 +116,20 @@ export function ConvertScreen(props: { direction: Direction }): JSX.Element {
       downloadBytes(writeWorkbook(aoa), resultFileName(direction, now))
       // 저장이 막혀도 변환과 내려받기는 그대로 끝낸다
       const saved = savePairMapping(market, courier, direction, mapping, now)
-      track({ name: 'convert_complete', params: { direction, market, courier, row_count: rowCount, mapping_source: mappingSource } })
-      if (recordConvert(now).isRepeatWithin7Days && mappingSource === 'saved') {
-        track({ name: 'repeat_convert', params: { direction, market, courier, row_count: rowCount } })
-      }
-      if (isLockedDay(now)) track({ name: 'locked_convert', params: { direction, market, courier, row_count: rowCount } })
-      if (saved.ok && saved.pairAdded) track({ name: 'pair_add', params: { market, courier } })
+      // 결과를 기다리지 않고 화면에도 띄우지 않는다(brief 4.1 default 저장 영구화)
+      if (saved.ok) void requestPersistenceOnce()
+      const events = completionEvents({
+        direction,
+        market,
+        courier,
+        rowCount,
+        mappingSource,
+        repeatWithin7Days: recordConvert(now).isRepeatWithin7Days,
+        lockedDay: isLockedDay(now),
+        importDay: isImportDay(now),
+        pairAdded: saved.ok && saved.pairAdded,
+      })
+      for (const event of events) track(event)
       dispatch({ type: 'convert_finished', store: saved.ok ? listPairs(saved.store) : null })
     } catch {
       dispatch({ type: 'convert_failed' })
@@ -187,6 +208,7 @@ export function ConvertScreen(props: { direction: Direction }): JSX.Element {
             />
           )}
           <ConvertAction copy={copy} progress={progress} onConvert={convert} />
+          {state.result !== null && <ExportOffer direction={direction} pairCount={state.result.pairCount} />}
         </>
       )}
     </div>
