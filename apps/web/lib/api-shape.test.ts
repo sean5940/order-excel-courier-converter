@@ -34,6 +34,7 @@ type Market = 'smartstore' | 'coupang' | '11st' | 'gmarket' | 'auction' | 'other
 type Courier = 'cj' | 'epost' | 'hanjin' | 'logen' | 'lotte' | 'other'
 type Direction = 'to_courier' | 'to_market'
 type Feature = 'multi_market' | 'bundle'
+type PreregisterFeature = Feature | 'preset_mapping'
 type SheetData = { fileName: string; headers: string[]; rows: string[][] }
 type ReadError = { kind: 'not_excel' } | { kind: 'encrypted' } | { kind: 'encrypted_unsupported' } | { kind: 'no_rows' }
 type ReadResult = { ok: true; sheet: SheetData } | { ok: false; error: ReadError }
@@ -79,7 +80,7 @@ type AnalyticsEvent =
   | { name: 'repeat_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
   | { name: 'locked_feature_impression'; params: { feature: Feature } }
   | { name: 'price_view'; params: { feature: Feature } }
-  | { name: 'preregister_submit'; params: { feature: Feature } }
+  | { name: 'preregister_submit'; params: { feature: PreregisterFeature } }
   | { name: 'file_locked'; params: { direction: Direction; market: Market } }
   | { name: 'file_unlocked'; params: { direction: Direction; market: Market } }
   | { name: 'locked_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
@@ -90,6 +91,10 @@ type AnalyticsEvent =
   | { name: 'mapping_import'; params: { result: ImportResult; pair_count: number } }
   | { name: 'mapping_import_ok'; params: { pair_count: number } }
   | { name: 'import_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
+  | { name: 'preset_offer'; params: { market: Market; courier: Courier } }
+  | { name: 'preset_request'; params: { market: Market; courier: Courier } }
+  | { name: 'preset_preregister'; params: { feature: 'preset_mapping' } }
+  | { name: 'offer_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
 type ConsentState = 'unknown' | 'granted' | 'denied'
 type PreregisterResult = { ok: true } | { ok: false; reason: 'invalid_email' | 'network' }
 
@@ -104,6 +109,9 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<typeof Catalog.COURIER_LABELS>().toEqualTypeOf<Record<Courier, string>>()
     expectTypeOf<Catalog.Direction>().toEqualTypeOf<Direction>()
     expectTypeOf<Catalog.Feature>().toEqualTypeOf<Feature>()
+    expectTypeOf<Catalog.PreregisterFeature>().toEqualTypeOf<PreregisterFeature>()
+    expectTypeOf<typeof Catalog.PRESET_MARKET_LABELS>().toEqualTypeOf<Record<Market, string>>()
+    expectTypeOf<typeof Catalog.PRESET_COURIER_LABELS>().toEqualTypeOf<Record<Courier, string>>()
     expectTypeOf<typeof Catalog.pairLabel>().toEqualTypeOf<(market: Market, courier: Courier) => string>()
 
     // excel/decrypt
@@ -232,10 +240,10 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<typeof Preregister.isValidEmail>().toEqualTypeOf<(value: string) => boolean>()
     expectTypeOf<Preregister.PreregisterResult>().toEqualTypeOf<PreregisterResult>()
     expectTypeOf<typeof Preregister.submitPreregistration>().toEqualTypeOf<
-      (email: string, feature: Feature, opts?: { timeoutMs?: number }) => Promise<PreregisterResult>
+      (email: string, feature: PreregisterFeature, opts?: { timeoutMs?: number }) => Promise<PreregisterResult>
     >()
     expectTypeOf<typeof Preregister.buildCommitBody>().toEqualTypeOf<
-      (projectId: string, docId: string, email: string, feature: Feature) => unknown
+      (projectId: string, docId: string, email: string, feature: PreregisterFeature) => unknown
     >()
     expectTypeOf<typeof Preregister.newDocId>().toEqualTypeOf<() => string>()
 
