@@ -4,6 +4,7 @@ import { COURIERS, MARKETS, type Courier, type Direction, type Market } from '..
 import { marketVisibleTargets, suggestMapping, type ColumnMapping, type MappingPair } from '../../lib/excel/convert'
 import type { ReadResult, SheetData, parseTemplateFile } from '../../lib/excel/read'
 import { matchStored, pairId, type SavedPair, type StoredMapping } from '../../lib/mapping-store'
+import { isValidEmail, type PreregisterResult } from '../../lib/preregister'
 import { needsPresetOffer } from '../../lib/preset'
 
 export type FileSlot = 'data' | 'template'
@@ -271,6 +272,18 @@ export function showsMarketCourier(state: ScreenState): boolean {
 /** 고른 짝에 이 방향 저장 매핑이 있으면 짝이 견본 머리글을 정하므로 견본 칸을 숨긴다 */
 export function showsTemplateUpload(state: ScreenState): boolean {
   return storedFor(state) === null
+}
+
+/** 알림 받기·다시 보내기를 누른 뒤 상태. 보내는 중에 다시 누르면 null 이라 요청이 하나만 나간다 */
+export function presetStatusAfterSubmit(status: PresetOfferStatus, email: string): 'invalid' | 'sending' | null {
+  if (status !== 'form' && status !== 'invalid' && status !== 'failed') return null
+  return isValidEmail(email) ? 'sending' : 'invalid'
+}
+
+/** 사전 등록 결과에 따른 상태. 서버가 실패를 돌려준 경우도 연결 끊김과 같이 보내기 실패로 보인다 */
+export function presetStatusAfterResult(result: PreregisterResult): 'done' | 'failed' | 'invalid' {
+  if (result.ok) return 'done'
+  return result.reason === 'network' ? 'failed' : 'invalid'
 }
 
 /** 견본 매핑 안내 패널은 판정이 참이고 주문 엑셀이 열려 있으며 오류·암호 패널이 없을 때만 보인다 */
