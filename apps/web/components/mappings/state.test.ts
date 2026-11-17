@@ -2,15 +2,27 @@ import { describe, expect, it } from 'vitest'
 import type { ColumnMapping } from '../../lib/excel/convert'
 import {
   deletePairMapping,
+  getStoredMapping,
   loadStore,
   MAPPING_STORE_KEY,
   mappingStorageKey,
   pairId,
+  updatePairMapping,
   type MappingStoreV2,
   type SavedMapping,
   type SavedPair,
 } from '../../lib/mapping-store'
-import { initialState, listRows, reducer, viewOf, type MappingsState, type RowKey } from './state'
+import {
+  editedPairs,
+  editRows,
+  initialState,
+  listRows,
+  reducer,
+  viewOf,
+  type MappingsState,
+  type OpenRow,
+  type RowKey,
+} from './state'
 
 function fakeStorage(initial: Record<string, string> = {}): Storage {
   const map = new Map(Object.entries(initial))
@@ -45,7 +57,7 @@ function throwingStorage(): Storage {
 }
 
 const TO_COURIER: ColumnMapping = {
-  sourceHeaders: ['주문번호', '수취인명', '수취인연락처'],
+  sourceHeaders: ['주문번호', '수취인명', '수취인연락처', '수취인연락처2'],
   targetHeaders: ['고객주문번호', '받는분성명', '받는분전화번호'],
   pairs: [
     { target: '고객주문번호', source: '주문번호' },
@@ -55,11 +67,11 @@ const TO_COURIER: ColumnMapping = {
 }
 
 const TO_MARKET: ColumnMapping = {
-  sourceHeaders: ['고객주문번호', '운송장번호', '택배사'],
+  sourceHeaders: ['고객주문번호', '운송장번호', '상품명'],
   targetHeaders: ['주문번호', '상품명', '송장번호', '배송방법'],
   pairs: [
     { target: '주문번호', source: '고객주문번호' },
-    { target: '상품명', source: null },
+    { target: '상품명', source: '상품명' },
     { target: '송장번호', source: '운송장번호' },
     { target: '배송방법', source: null },
   ],
@@ -202,5 +214,102 @@ describe('줄 안 지우기', () => {
     const second = reducer(first, { type: 'delete_opened', key: MARKET_ROW })
 
     expect(second.view === 'ready' && second.open).toEqual({ kind: 'delete', key: MARKET_ROW, failed: false })
+  })
+})
+
+function editing(storage: Storage, key: RowKey): MappingsState {
+  return reducer(opened(storage), { type: 'edit_opened', key })
+}
+
+function openOf(state: MappingsState): OpenRow | null {
+  if (state.view !== 'ready') throw new Error('목록 상태가 아니다')
+  return state.open
+}
+
+function saved(state: MappingsState, mapping: ColumnMapping, storage: Storage): MappingsState {
+  const open = openOf(state)
+  if (open?.kind !== 'edit') throw new Error('고치기 패널이 열려 있지 않다')
+  const result = updatePairMapping(open.key.pairId, open.key.direction, editedPairs(mapping, open.sources), storage)
+  return reducer(state, { type: 'edit_saved', result })
+}
+
+function storedPairs(storage: Storage, key: RowKey) {
+  const loaded = loadStore(storage)
+  if (!loaded.ok) throw new Error('저장본을 읽지 못했다')
+  return getStoredMapping(loaded.store, key.pairId, key.direction)?.mapping.pairs
+}
+
+describe('줄 안 고치기', () => {
+  it('고치기를 열면 행마다 저장된 원본 열이 골라져 있다', () => {
+    const state = editing(storageWith(BOTH_DIRECTIONS), MARKET_ROW)
+
+    expect(openOf(state)).toEqual({ kind: 'edit', key: MARKET_ROW, sources: ['고객주문번호', '상품명', '운송장번호', null], failed: false })
+  })
+
+  it('한 행의 원본 열을 바꾸면 그 행만 바뀐다', () => {
+    const state = reducer(editing(storageWith(BOTH_DIRECTIONS), COURIER_ROW), { type: 'edit_changed', index: 2, source: '수취인연락처2' })
+
+    expect(openOf(state)).toMatchObject({ sources: ['주문번호', '수취인명', '수취인연락처2'] })
+  })
+
+  it('송장을 마켓 양식으로 고치기 패널에는 주문번호·송장 두 행만 보인다', () => {
+    const open = openOf(editing(storageWith(BOTH_DIRECTIONS), MARKET_ROW))
+    if (open?.kind !== 'edit') throw new Error('고치기 패널이 열려 있지 않다')
+
+    expect(editRows(TO_MARKET, 'to_market', open.sources).map((row) => row.target)).toEqual(['주문번호', '송장번호'])
+  })
+
+  it('고친 매핑을 저장하면 다시 읽은 저장본에서 그 열의 원본 열이 바뀌어 있다', () => {
+    const storage = storageWith(BOTH_DIRECTIONS)
+    const changed = reducer(editing(storage, COURIER_ROW), { type: 'edit_changed', index: 2, source: '수취인연락처2' })
+    saved(changed, TO_COURIER, storage)
+
+    expect(storedPairs(storage, COURIER_ROW)?.[2]).toEqual({ target: '받는분전화번호', source: '수취인연락처2' })
+  })
+
+  it('고친 매핑을 저장하면 고치기 패널이 접힌다', () => {
+    const storage = storageWith(BOTH_DIRECTIONS)
+    const changed = reducer(editing(storage, COURIER_ROW), { type: 'edit_changed', index: 2, source: '수취인연락처2' })
+
+    expect(openOf(saved(changed, TO_COURIER, storage))).toBeNull()
+  })
+
+  it('송장을 마켓 양식으로 매핑을 고쳐 저장해도 패널에 보이지 않던 열의 원본 열은 그대로 남는다', () => {
+    const storage = storageWith(BOTH_DIRECTIONS)
+    const changed = reducer(editing(storage, MARKET_ROW), { type: 'edit_changed', index: 2, source: '상품명' })
+    saved(changed, TO_MARKET, storage)
+
+    expect(storedPairs(storage, MARKET_ROW)).toEqual([
+      { target: '주문번호', source: '고객주문번호' },
+      { target: '상품명', source: '상품명' },
+      { target: '송장번호', source: '상품명' },
+      { target: '배송방법', source: null },
+    ])
+  })
+
+  it('저장 공간 쓰기가 막혀 저장하지 못하면 패널을 연 채 오류를 표시하고 고른 원본 열은 그대로다', () => {
+    const storage = readOnlyStorage(storeItem(BOTH_DIRECTIONS))
+    const changed = reducer(editing(storage, COURIER_ROW), { type: 'edit_changed', index: 2, source: '수취인연락처2' })
+
+    expect(openOf(saved(changed, TO_COURIER, storage))).toEqual({
+      kind: 'edit',
+      key: COURIER_ROW,
+      sources: ['주문번호', '수취인명', '수취인연락처2'],
+      failed: true,
+    })
+  })
+
+  it('다른 탭에서 먼저 지운 줄을 저장하면 고치기 패널이 접힌다', () => {
+    const storage = storageWith(BOTH_DIRECTIONS)
+    const state = editing(storage, COURIER_ROW)
+    deletePairMapping(COURIER_ROW.pairId, COURIER_ROW.direction, storage)
+
+    expect(openOf(saved(state, TO_COURIER, storage))).toBeNull()
+  })
+
+  it('지우기 확인을 연 줄에서 고치기를 누르면 확인이 닫히고 고치기 패널이 열린다', () => {
+    const confirming = reducer(opened(storageWith(BOTH_DIRECTIONS)), { type: 'delete_opened', key: COURIER_ROW })
+
+    expect(openOf(reducer(confirming, { type: 'edit_opened', key: COURIER_ROW }))?.kind).toBe('edit')
   })
 })

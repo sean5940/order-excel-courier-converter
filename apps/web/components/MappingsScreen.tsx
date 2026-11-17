@@ -3,11 +3,22 @@
 import Link from 'next/link'
 import { useEffect, useReducer } from 'react'
 import type { JSX } from 'react'
-import { deletePairMapping, loadStore } from '../lib/mapping-store'
+import { deletePairMapping, loadStore, updatePairMapping } from '../lib/mapping-store'
 import { MAPPINGS_COPY, mappingsKey } from './mappings/copy'
 import { DeleteConfirm } from './mappings/DeleteConfirm'
+import { EditPanel } from './mappings/EditPanel'
 import { MappingRow } from './mappings/MappingRow'
-import { initialState, listRows, reducer, sameKey, viewOf } from './mappings/state'
+import {
+  editedPairs,
+  editRows,
+  initialState,
+  listRows,
+  reducer,
+  sameKey,
+  viewOf,
+  type MappingListRow,
+  type OpenRow,
+} from './mappings/state'
 import { StorageErrorPanel } from './mappings/StorageErrorPanel'
 
 // 저장한 열 맞춤 목록. 저장본은 이 브라우저에만 있어 첫 그림(정적 HTML 포함)은 빈 자리이고 effect 에서 읽는다
@@ -17,6 +28,34 @@ export function MappingsScreen(): JSX.Element {
   useEffect(() => {
     dispatch({ type: 'loaded', result: loadStore() })
   }, [])
+
+  function panelOf(row: MappingListRow, open: OpenRow): JSX.Element {
+    const { pairId, direction } = row.key
+    if (open.kind === 'delete') {
+      return (
+        <DeleteConfirm
+          failed={open.failed}
+          onKeep={() => dispatch({ type: 'delete_closed' })}
+          onConfirm={() => dispatch({ type: 'delete_done', result: deletePairMapping(pairId, direction) })}
+        />
+      )
+    }
+    const sources = open.sources
+    return (
+      <EditPanel
+        rows={editRows(row.mapping, direction, sources)}
+        failed={open.failed}
+        onChange={(index, source) => dispatch({ type: 'edit_changed', index, source })}
+        onCancel={() => dispatch({ type: 'edit_closed' })}
+        onSave={() => {
+          const result = updatePairMapping(pairId, direction, editedPairs(row.mapping, sources))
+          dispatch({ type: 'edit_saved', result })
+          // 다른 탭에서 먼저 지워졌으면 저장본을 다시 읽어 목록을 새로 그린다
+          if (!result.ok && result.reason === 'not_found') dispatch({ type: 'loaded', result: loadStore() })
+        }}
+      />
+    )
+  }
 
   const view = viewOf(state)
   return (
@@ -49,17 +88,8 @@ export function MappingsScreen(): JSX.Element {
               <MappingRow
                 key={row.rowId}
                 row={row}
-                panel={
-                  open === null ? null : (
-                    <DeleteConfirm
-                      failed={open.failed}
-                      onKeep={() => dispatch({ type: 'delete_closed' })}
-                      onConfirm={() =>
-                        dispatch({ type: 'delete_done', result: deletePairMapping(row.key.pairId, row.key.direction) })
-                      }
-                    />
-                  )
-                }
+                panel={open === null ? null : panelOf(row, open)}
+                onEdit={() => dispatch({ type: 'edit_opened', key: row.key })}
                 onDelete={() => dispatch({ type: 'delete_opened', key: row.key })}
               />
             )
