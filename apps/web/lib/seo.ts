@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
+import { OG_IMAGE } from './og'
 import { formatMonthlyPrice } from './pricing'
+import { siteUrl } from './site'
 
 export type SeoPage = 'home' | 'reverse' | 'pricing'
 
 export const SERVICE_NAME = '송장 엑셀 변환기'
-
-const DEFAULT_SITE_URL = 'https://songjang-excel.web.app'
 
 // trailingSlash 설정과 같은 꼴로 끝에 / 를 둔다
 export const SITE_PATHS: Record<SeoPage, string> = {
@@ -30,12 +30,6 @@ export const PAGE_COPY: Record<SeoPage, { title: string; description: string }> 
   },
 }
 
-// 빌드 때 S6 가 넘기는 운영 주소를 먼저 읽는다. 끝의 / 는 걷는다.
-export function siteUrl(): string {
-  const value = process.env.SDLC_SITE_URL || process.env.SITE_BASE_URL || DEFAULT_SITE_URL
-  return value.replace(/\/+$/, '')
-}
-
 export function pageUrl(page: SeoPage): string {
   return siteUrl() + SITE_PATHS[page]
 }
@@ -44,7 +38,6 @@ export function pageMetadata(page: SeoPage): Metadata {
   const { title, description } = PAGE_COPY[page]
   const url = pageUrl(page)
   return {
-    metadataBase: new URL(siteUrl()),
     title,
     description,
     alternates: { canonical: url },
@@ -55,7 +48,8 @@ export function pageMetadata(page: SeoPage): Metadata {
       siteName: SERVICE_NAME,
       locale: 'ko_KR',
       type: 'website',
-      images: [{ url: '/og.png', width: 1200, height: 630, alt: SERVICE_NAME }],
+      images: [OG_IMAGE],
     },
+    twitter: { card: 'summary_large_image', images: [OG_IMAGE.url] },
   }
 }
