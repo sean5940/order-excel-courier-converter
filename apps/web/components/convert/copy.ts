@@ -85,8 +85,22 @@ export const SCREEN_COPY: Record<Direction, ScreenCopy> = {
   },
 }
 
+// 세 번째 증분이 다시 올리거나 새로 단 요소(brief 4.1·4.2 레지스트리). 나머지 요소는 i2 Key 그대로다
+const I3_ELEMENTS: ReadonlySet<string> = new Set([
+  'nav_order',
+  'nav_reverse',
+  'mappings_link',
+  'convert_button',
+  'progress',
+  'result_panel',
+  'result_title',
+  'export_note',
+  'export_button',
+])
+
 export function uxKey(copy: ScreenCopy, element: string): string {
-  return `ux.order_excel_courier_converter_i2.${copy.screen}.${element}`
+  const increment = I3_ELEMENTS.has(element) ? 'i3' : 'i2'
+  return `ux.order_excel_courier_converter_${increment}.${copy.screen}.${element}`
 }
 
 /** 01 레지스트리에만 있는 요소(password_error·unsupported_guide·unsupported_title·new_pair_note)는 02 에서 Key 를 달지 않는다 */

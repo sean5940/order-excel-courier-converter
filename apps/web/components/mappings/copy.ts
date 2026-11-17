@@ -22,8 +22,31 @@ export const MAPPINGS_COPY = {
   errorBody: '이 브라우저가 저장 공간을 막고 있어요. 개인 정보 보호 창이라면 일반 창에서 다시 열어 주세요.',
 } as const
 
+// 세 번째 증분이 다시 올리거나 새로 단 요소(brief 4.3 레지스트리). 지우기 확인·고치기 패널 같은 나머지 요소는 i2 Key 그대로다
+const I3_ELEMENTS: ReadonlySet<string> = new Set([
+  'back_link',
+  'screen_title',
+  'transfer_panel',
+  'export_button',
+  'import_button',
+  'import_input',
+  'import_result',
+  'import_result_title',
+  'import_result_detail',
+  'import_error',
+  'import_error_title',
+  'import_error_detail',
+  'mapping_list',
+  'mapping_row',
+  'edit_button',
+  'delete_button',
+  'empty_message',
+  'empty_link',
+])
+
 export function mappingsKey(element: string): string {
-  return `ux.order_excel_courier_converter_i2.03.${element}`
+  const increment = I3_ELEMENTS.has(element) ? 'i3' : 'i2'
+  return `ux.order_excel_courier_converter_${increment}.03.${element}`
 }
 
 export function directionLabel(direction: Direction): string {
