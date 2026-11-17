@@ -179,6 +179,14 @@ batch 를 끝낸 워커가 여기에 옮겨 적는다. 채팅으로만 보고하
   - TC-006·TC-i2-011·TC-i3-013: 셋 다 사전 등록 Firestore 쓰기에서 멈췄다. 이 task 가 손대지 않은 TC-006 에서 `listDocuments` 가 null 이라 8080 이 Firestore 에뮬레이터로 응답하지 않는다. 그래서 환경 탓으로 판정했다. TC-i3-013 은 그 앞 단계(열 맞춤 파일 내려받기)까지는 지나갔다.
 - 그 밖의 V1 TC(i3-002·003·004·005·006·007·010·011·012)와 V2 TC(001·002·003·004·005·008·009, i2-001~010)는 모두 passed 다.
 
+### 시험 수정 머지 뒤 다시 확인 (2026-11-18, HEAD 637ed70)
+
+- 결정 기록: TC-i3-001 2단계 품목명 기대는 QA 시험 수정 task(PR #19)가 `test/acceptance/i3-export.test.ts` 에서 품목명 행을 비워 두게 고쳐 에픽 브랜치에 머지했다. 하네스가 에픽 브랜치를 이 PR 가지에 합쳤고 이 task 의 앱 코드는 그대로다. 테스트 계획을 바꿀지 앱 동작을 바꿀지의 미결 사안은 시험 쪽 수정으로 풀렸다.
+- worktree 를 PR 가지 끝(637ed70)으로 다시 받았다. 로컬에만 있는 커밋은 없었다(`git rev-list --count origin/<branch>..HEAD` 가 0).
+- V3: `--only` 없는 게이트 래퍼가 `GATE_VERIFY_RESULT=green checks=5 sha=637ed70` 이다.
+- V1·V2: `npm run build:acceptance` 뒤 `npm run test:acceptance` 가 13개 파일 32건 모두 passed 다(TC-i3-001·008·009, TC-006·TC-i2-011·TC-i3-013 포함). 앞 확인의 red 6건은 이제 없다.
+- 주의: 인수 시험은 측정 ID 와 에뮬레이터 주소를 넣은 `build:acceptance` 산출물을 쓴다. 게이트의 `npm run build` 뒤 바로 돌리면 gtag 가 안 실려 이벤트 단언이 모두 0건으로 red 다(이번에 한 번 겪었다).
+
 ## N. Notes
 
 - 화면 문구·상태는 brief 4.1~4.3, UXDR-0004 는 4.6, DESIGN.md 는 4.7 이다. 파일 꼴·꼴 검사·합치기·이벤트는 `context/TASK-1.md` 2절·3절(ADR-0003, analytics-spec 사본), TC 원문은 같은 파일 4절이다.
