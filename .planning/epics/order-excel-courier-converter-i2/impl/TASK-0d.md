@@ -93,6 +93,11 @@ superseded-by: null
   - `oecc.locked_day.v1`·`oecc.mappings.v2` 는 구현 상수를 가져오지 않고 test-plan 원문 글자로 둔다(블랙박스).
   - 고친 뒤 게이트 래퍼 `GATE_VERIFY_RESULT=green`, 인수 시험 다시 돌림(18:30, 17 failed·2 passed): TC-i2-001~011 모두 `AssertionError`, pricing 005·006 passed.
   - 고치지 않은 지적: TC-i2-008 2단계·TC-i2-010 2단계는 변환 직후 같은 페이지에서 짝을 다시 고르지 않고 파일을 올린다(원문 그대로). 화면이 방금 쓴 짝을 고른 채로 둔다는 가정이고 PR 본문에 적는다.
+- 다시 담은 판(2026-11-17, `feat/order-excel-courier-converter-i2-TASK-0d-r2`):
+  - 앞 가지 커밋 트레일러가 짧은 꼴 `TASK-0d` 라 검증이 `refs_missing`·`refs_unqualified` 로 막았다. 커밋을 다시 쓸 권한이 없어 epic root 위에 새 가지를 만들고 앞 가지 head(69bb543)의 파일을 그대로 옮겨 커밋 하나로 담았다. 옮긴 뒤 `git diff --cached --stat 69bb543` 가 빈 출력이었다.
+  - 다시 돈 리뷰가 TC-i2-005 에서 두 번째 변환 뒤 `pair_add` 기록을 기다리지 않고 `/reverse` 로 문서를 옮긴다고 짚었다(task 2절 「이벤트를 단언한 뒤에야 페이지를 옮긴다」 위반). 문서를 옮기기 전에 쿠팡·한진 `pair_add` 를 단언하게 고쳤다.
+  - 고친 뒤 인수 시험 다시 돌림(18:53, 19 tests: 17 failed·2 passed): 실패 17건 모두 `AssertionError`, TC-i2-001~011 제목이 하나씩, 이전 007 없음, pricing 005·006 passed.
+  - 고치지 않은 권고: TC-i2-006 동의 배너를 수락하지 못해도 조용히 넘어가는 점, TC-i2-003 이 입력란이 DOM 에서 빠진 경우도 통과로 보는 점. 둘 다 구현이 맞을 때 거짓 red 를 내지 않는다.
 - 경로: `git diff --name-only origin/epic/order-excel-courier-converter-i2...HEAD` 가 2절 표의 12개 경로와 이 구현 문서 하나다. `apps/web/test/acceptance/` 밖은 이 문서뿐이고 QA 역할 규칙이 이 task 몫으로 둔 경로다.
 
 ## N. Notes

@@ -157,6 +157,8 @@ describe('UX-order-excel-courier-converter-i2-01·02 저장한 짝', () => {
         }),
         1,
       )
+      // 문서를 옮기기 전에 새 짝 기록을 확인한다(옮기면 아직 안 보낸 기록이 빠질 수 있다)
+      await expectEvent(recorder, 'pair_add', { 'ep.market': 'coupang', 'ep.courier': 'hanjin' })
 
       // 다시 열어 쿠팡과 한진을 고르고 회신 파일만 올린다(송장번호가 행마다 다르다)
       await gotoPath(page, env.server().baseUrl, '/reverse')
