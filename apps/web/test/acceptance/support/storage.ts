@@ -1,8 +1,10 @@
 // 브라우저 저장본 심기·읽기(test-plan 1절 「v1 저장본 심기」, TC-i2-006·007·010).
 // 키와 값의 꼴은 lib/mapping-store.ts 가 유지하는 v1 심볼(SavedMapping·mappingStorageKey)에서 가져와 타입 검사를 받는다.
-// v2 키(oecc.mappings.v2)는 넣지 않는다.
+// seedV1Mappings 는 v2 키(oecc.mappings.v2)를 넣지 않는다. v2 저장본은 seedV2Store 가 심는다.
 import type { BrowserContext, Page } from 'playwright'
-import { mappingStorageKey, type SavedMapping } from '../../../lib/mapping-store'
+import type { Courier, Direction, Market } from '../../../lib/catalog'
+import type { ColumnMapping } from '../../../lib/excel/convert'
+import { mappingStorageKey, pairId, type MappingStoreV2, type SavedMapping } from '../../../lib/mapping-store'
 
 export type { SavedMapping }
 
@@ -28,6 +30,53 @@ export async function seedV1Mappings(context: BrowserContext, mappings: SavedMap
       }
     },
     { items: entries, v2Key: MAPPING_STORE_KEY },
+  )
+}
+
+/** 심을 짝 하나. savedAt 을 안 주면 방향마다 같은 기본 저장 시각을 쓴다 */
+export type PairSeed = {
+  market: Market
+  courier: Courier
+  lastUsedAt: string
+  savedAt?: string
+  mappings: Partial<Record<Direction, ColumnMapping>>
+}
+
+const DEFAULT_SAVED_AT = '2026-11-10T09:00:00.000Z'
+
+/** 짝 목록으로 저장본 v2 값을 만든다. 짝 id 는 앱이 쓰는 pairId 규칙이다 */
+export function v2Store(seeds: PairSeed[]): MappingStoreV2 {
+  return {
+    version: 2,
+    pairs: seeds.map((seed) => ({
+      id: pairId(seed.market, seed.courier),
+      market: seed.market,
+      courier: seed.courier,
+      lastUsedAt: seed.lastUsedAt,
+      mappings: Object.fromEntries(
+        Object.entries(seed.mappings).map(([direction, mapping]) => [
+          direction,
+          { mapping, savedAt: seed.savedAt ?? DEFAULT_SAVED_AT },
+        ]),
+      ),
+    })),
+  }
+}
+
+/**
+ * 첫 문서 전에 localStorage 에 저장본 v2 를 넣는다. init script 는 문서를 열 때마다 돈다.
+ * 키가 이미 있으면 다시 넣지 않아야 앱이 쓴 저장본을 다음 문서 로드가 덮지 않는다(페이지 이동·날짜 이동 뒤에도 앱의 값이 남는다).
+ */
+export async function seedV2Store(context: BrowserContext, store: MappingStoreV2): Promise<void> {
+  await context.addInitScript(
+    ({ value, v2Key }) => {
+      try {
+        if (window.localStorage.getItem(v2Key) === null) window.localStorage.setItem(v2Key, value)
+      } catch {
+        // about:blank 처럼 저장소가 없는 문서다
+      }
+    },
+    { value: JSON.stringify(store), v2Key: MAPPING_STORE_KEY },
   )
 }
 

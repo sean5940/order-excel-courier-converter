@@ -90,4 +90,17 @@ export function eventsNamed(recorder: Recorder, name: string): CollectedEvent[] 
   return recorder.events.filter((event) => event.name === name)
 }
 
+/**
+ * 수집 기록 매개변수 키의 정렬된 중복 없는 목록. ep.·epn. 접두는 뗀다.
+ * names 를 주면 그 이름의 이벤트만 본다.
+ */
+export function eventParamKeys(recorder: Recorder, names?: string[]): string[] {
+  const keys = new Set<string>()
+  for (const event of recorder.events) {
+    if (names && !names.includes(event.name)) continue
+    for (const name of Object.keys(event.params)) keys.add(name.replace(/^epn?\./, ''))
+  }
+  return Array.from(keys).sort()
+}
+
 export type { Browser, BrowserContext, Page }
