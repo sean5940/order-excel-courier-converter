@@ -1,8 +1,11 @@
 import { COURIERS, MARKETS } from './catalog'
 import type { Courier, Direction, Feature, Market } from './catalog'
 
-export const ALLOWED_PARAM_KEYS = ['direction', 'market', 'courier', 'row_count', 'mapping_source', 'feature'] as const
+export const ALLOWED_PARAM_KEYS = ['direction', 'market', 'courier', 'row_count', 'mapping_source', 'feature',
+  'place', 'pair_count', 'result'] as const
 export type MappingSource = 'saved' | 'new'
+export type ExportPlace = 'result' | 'mappings'
+export type ImportResult = 'ok' | 'invalid'
 export type AnalyticsEvent =
   | { name: 'upload_view'; params: { direction: Direction } }
   | { name: 'convert_complete'; params: { direction: Direction; market: Market; courier: Courier; row_count: number; mapping_source: MappingSource } }
@@ -15,6 +18,11 @@ export type AnalyticsEvent =
   | { name: 'locked_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
   | { name: 'pair_add'; params: { market: Market; courier: Courier } }
   | { name: 'multi_market_preregister'; params: { feature: 'multi_market' } }
+  | { name: 'mapping_export_offer'; params: { place: ExportPlace; pair_count: number } }
+  | { name: 'mapping_export'; params: { pair_count: number } }
+  | { name: 'mapping_import'; params: { result: ImportResult; pair_count: number } }
+  | { name: 'mapping_import_ok'; params: { pair_count: number } }
+  | { name: 'import_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
 
 declare global {
   interface Window {
@@ -31,6 +39,8 @@ const ENUM_VALUES: Record<string, readonly string[]> = {
   courier: COURIERS,
   mapping_source: ['saved', 'new'],
   feature: ['multi_market', 'bundle'],
+  place: ['result', 'mappings'],
+  result: ['ok', 'invalid'],
 }
 
 let gate: 'unknown' | 'granted' | 'denied' = 'unknown'
@@ -46,7 +56,7 @@ export function sanitizeParams(params: Record<string, unknown>): Record<string, 
   for (const key of ALLOWED_PARAM_KEYS) {
     if (!Object.prototype.hasOwnProperty.call(params, key)) continue
     const value = params[key]
-    if (key === 'row_count') {
+    if (key === 'row_count' || key === 'pair_count') {
       if (typeof value === 'number' && Number.isInteger(value) && value >= 0) clean[key] = value
     } else if (typeof value === 'string' && ENUM_VALUES[key].includes(value)) {
       clean[key] = value

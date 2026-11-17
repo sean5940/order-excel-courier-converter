@@ -1,5 +1,6 @@
 import { COURIERS, MARKETS, type Courier, type Direction, type Market } from './catalog'
 import { findMissingColumns, seoulDateString, type ColumnMapping, type MappingPair } from './excel/convert'
+import type { MappingFileV1 } from './mapping-file'
 
 export type SavedMapping = { version: 1; direction: Direction; market: Market; courier: Courier;
   mapping: ColumnMapping; savedAt: string }
@@ -264,3 +265,13 @@ export function isLockedDay(now: Date, storage?: Storage): boolean {
     return false
   }
 }
+
+export function savedPairCount(_store: MappingStoreV2): number { return 0 }
+export type ImportSummary = { pairCount: number; added: number; replaced: number }
+export function importPairs(_file: MappingFileV1, _now: Date,
+  _storage?: Storage): { ok: true; store: MappingStoreV2; summary: ImportSummary } | StoreFailure {
+  return { ok: false, reason: 'storage_unavailable' }
+}
+export const IMPORT_DAY_KEY = 'oecc.import_day.v1'
+export function recordImport(_now: Date, _storage?: Storage): void {}
+export function isImportDay(_now: Date, _storage?: Storage): boolean { return false }
