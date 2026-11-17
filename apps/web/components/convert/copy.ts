@@ -47,6 +47,21 @@ export const COMMON_COPY = {
   exportButton: '열 맞춤 파일 내려받기',
 } as const
 
+// 견본 매핑 안내 패널 문구(brief 4.1 「보이는 문구」 표). 마켓·택배사 이름이 든 버튼 글자는 presetButtonLabel 이 만든다
+export const PRESET_COPY = {
+  note: '이 짝은 저장한 열 맞춤이 없어요.',
+  ready: '견본 매핑은 아직 준비 중이에요. 준비되면 이메일로 알려 드릴게요.',
+  emailLabel: '이메일',
+  emailUse: '이메일은 견본 매핑 알림을 보내는 데만 써요.',
+  submit: '알림 받기',
+  sending: '보내는 중',
+  emailError: '이메일 형식이 맞지 않아요. @ 뒤 주소까지 모두 넣어 주세요.',
+  sendError: '보내지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.',
+  retry: '다시 보내기',
+  doneTitle: '알림을 신청했어요',
+  doneDetail: '견본 매핑이 준비되면 이메일로 알려 드릴게요. 지금은 위에서 열을 맞춰 변환하면 돼요.',
+} as const
+
 export type ScreenCopy = {
   screen: '01' | '02'
   dataUploadKey: 'order_upload' | 'reply_upload'
