@@ -1,9 +1,9 @@
 // 배포 전 검사(ADR-0004 2절 「운영 주소 검사」). 정적 빌드 out 디렉토리가 운영 주소만 가리키는지 본다.
 // release.json 의 빌드 명령 끝에서 `node scripts/release-check.mjs out` 으로 돌고, 실패하면 배포가 그 자리에서 멈춘다.
 // 파일 시스템은 읽기만 하고 Node 내장 모듈만 쓴다. 출력은 console 대신 process.stdout·stderr 로 낸다(no-console).
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { extname, join, relative, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 /**
  * @typedef {{ code: 'site_url_empty' | 'site_url_invalid' | 'origin_mismatch' | 'localhost_url'; file?: string; message: string }} ReleaseProblem
@@ -21,7 +21,8 @@ const TEXT_EXTENSIONS = new Set(['.html', '.xml', '.txt', '.json', '.js', '.css'
 /**
  * 로컬 호스트를 가리키는 주소. `http(s)://` 나 `//` 바로 뒤에 로컬 호스트가 오는 꼴이 기본이다.
  * 에뮬레이터 호스트는 번들에 `"127.0.0.1:8080"` 처럼 따옴표 친 호스트:포트로 박히고 주소는 실행 중에 짓는다.
- * 그래서 따옴표 바로 뒤 호스트:포트와 따옴표로 감싼 IP 도 센다. `localhost.example.com` 처럼 호스트가 이어지거나
+ * 그래서 따옴표 바로 뒤 호스트:포트와 따옴표로 감싼 IP(포트 없이 호스트만 넘긴 에뮬레이터 설정) 도 센다.
+ * QA 인수 시험 TC-005 4단계와 같은 기준이다. `localhost.example.com` 처럼 호스트가 이어지거나
  * `"localhost"===s.host` 처럼 낱말만 있으면 세지 않는다.
  */
 const LOCAL_HOST_URL =
@@ -256,6 +257,20 @@ function main() {
   return 0
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+/**
+ * 이 파일이 node 로 바로 실행됐는가. 시험이 import 할 때는 돌지 않는다.
+ * Node 는 import.meta.url 을 실제 경로로 풀므로 심볼릭 링크로 불러도 어긋나지 않게 양쪽을 실제 경로로 견준다.
+ */
+function isEntryPoint() {
+  const entry = process.argv[1]
+  if (!entry) return false
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(resolve(entry))
+  } catch {
+    return false
+  }
+}
+
+if (isEntryPoint()) {
   process.exitCode = main()
 }

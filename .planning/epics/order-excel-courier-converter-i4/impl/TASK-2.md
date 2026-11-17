@@ -37,6 +37,7 @@ superseded-by: null
 - A4: 필요한 파일(`sitemap.xml`·`robots.txt`·세 페이지)이 없거나 `<loc>`·`Sitemap:` 줄·`og:image` 메타가 하나도 없으면 `origin_mismatch` 로 센다. 문제 코드 넷 안에서 가장 가까운 것이다.
 - A5: 「운영 주소 없이 만든 빌드입니다」 는 불일치 값이 로컬 호스트를 가리킬 때 그 줄 끝에 덧붙인다. 운영 주소 없이 만든 빌드는 `siteUrl()` 기본값 `http://localhost:3000` 으로 채워지기 때문이다.
 - A6: 글자 파일의 로컬 호스트 주소는 파일마다 한 번만 센다.
+- A8: CLI 실행 판별은 `import.meta.url` 과 `process.argv[1]` 을 `realpathSync` 로 푼 실제 경로끼리 견준다. Node 가 `import.meta.url` 을 실제 경로로 풀어서 심볼릭 링크로 부르면 두 값이 어긋나 검사 없이 종료 0 으로 끝날 수 있다는 리뷰 지적을 받았다.
 - A7: 로컬 호스트 꼴을 ADR 원문보다 넓힌 근거는 판정 요약 「남은 위험」 첫 줄이다. ADR 의 결정(에뮬레이터 빌드를 막는다)을 지키는 쪽으로 넓혔고 결정 자체를 바꾸지 않는다.
 
 ## 2. 영향 파일
@@ -82,5 +83,6 @@ superseded-by: null
 - V1: `npm run build:acceptance` 뒤 `npm run test:acceptance` → 41건 중 34건 통과. TC-i4-005·i4-008·i3-008·i3-009 모두 passed. 실패 7건(TC-i4-001·002·003·004·007·009·010)은 견본 매핑 패널과 「비워 두기」 로 TASK-1 몫이고 이 task 가 바꾼 파일을 거치지 않는다.
 - V3: TC-i4-005 1단계(같은 명령)가 passed.
 - 로컬 호스트 꼴을 넓힌 뒤(A7) 다시 확인: 게이트 래퍼 `GATE_VERIFY_RESULT=green checks=5 sha=d0dfa0a`(작업트리 변경 포함), `npm run build:acceptance` 뒤 `npx vitest run test/acceptance/i4-release.test.ts test/acceptance/i3-og.test.ts` → 4건 통과(TC-i4-005·008, TC-i3-008·009). 시험 빌드 `out/` 의 pricing 청크에 `"127.0.0.1:8080"` 이 있음을 Grep 으로 확인했고 단위 시험에 같은 꼴을 더했다.
+- 리뷰 반영 뒤(A8, 따옴표 IP 시험 양성 `'0.0.0.0'`·음성 `"127.0.0.1.nip.io"` 추가) 다시 확인: 게이트 래퍼 `GATE_VERIFY_RESULT=green checks=5 sha=27c81d0`(작업트리 변경 포함), `npm run build:acceptance` 뒤 같은 인수 시험 4건 통과. TC-i4-005 가 CLI 종료 코드 1·1·0 을 단언하므로 바뀐 실행 판별로도 CLI 가 돈다.
 - V4: `RESULT tool=seo_static rc=0 errors=0 warnings=0`.
 - V5: Grep 결과 `console\.`·`fetch(` 0줄, import 세 줄(`node:fs`·`node:path`·`node:url`).
