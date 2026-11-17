@@ -7,6 +7,8 @@ import type * as Decrypt from './excel/decrypt'
 import type * as Convert from './excel/convert'
 import type * as Download from './download'
 import type * as MappingStore from './mapping-store'
+import type * as MappingFile from './mapping-file'
+import type * as Persist from './persist'
 import type * as Analytics from './analytics'
 import type * as Consent from './consent'
 import type * as Preregister from './preregister'
@@ -58,6 +60,12 @@ type StoredMatch =
   | { kind: 'none' }
   | { kind: 'applied'; mapping: ColumnMapping }
   | { kind: 'missing'; columns: string[] }
+type MappingFilePair = { market: Market; courier: Courier; mappings: Partial<Record<Direction, ColumnMapping>> }
+type MappingFileV1 = { format: 'oecc-column-mappings'; version: 1; pairs: MappingFilePair[] }
+type ParseMappingFileResult = { ok: true; file: MappingFileV1 } | { ok: false; reason: 'invalid' }
+type ExportResult = { ok: true; pairCount: number } | { ok: false; reason: 'storage_unavailable' | 'empty' }
+type ImportSummary = { pairCount: number; added: number; replaced: number }
+type PersistOutcome = 'already' | 'granted' | 'denied' | 'unsupported' | 'skipped'
 type MappingSource = 'saved' | 'new'
 type ExportPlace = 'result' | 'mappings'
 type ImportResult = 'ok' | 'invalid'
@@ -163,6 +171,35 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<typeof MappingStore.LOCKED_DAY_KEY>().toEqualTypeOf<'oecc.locked_day.v1'>()
     expectTypeOf<typeof MappingStore.recordLocked>().toEqualTypeOf<(now: Date, storage?: Storage) => void>()
     expectTypeOf<typeof MappingStore.isLockedDay>().toEqualTypeOf<(now: Date, storage?: Storage) => boolean>()
+    expectTypeOf<typeof MappingStore.savedPairCount>().toEqualTypeOf<(store: MappingStoreV2) => number>()
+    expectTypeOf<MappingStore.ImportSummary>().toEqualTypeOf<ImportSummary>()
+    expectTypeOf<typeof MappingStore.importPairs>().toEqualTypeOf<
+      (file: MappingFileV1, now: Date, storage?: Storage)
+        => { ok: true; store: MappingStoreV2; summary: ImportSummary } | StoreFailure
+    >()
+    expectTypeOf<typeof MappingStore.IMPORT_DAY_KEY>().toEqualTypeOf<'oecc.import_day.v1'>()
+    expectTypeOf<typeof MappingStore.recordImport>().toEqualTypeOf<(now: Date, storage?: Storage) => void>()
+    expectTypeOf<typeof MappingStore.isImportDay>().toEqualTypeOf<(now: Date, storage?: Storage) => boolean>()
+
+    // mapping-file
+    expectTypeOf<typeof MappingFile.MAPPING_FILE_FORMAT>().toEqualTypeOf<'oecc-column-mappings'>()
+    expectTypeOf<typeof MappingFile.MAPPING_FILE_VERSION>().toEqualTypeOf<1>()
+    expectTypeOf<typeof MappingFile.MAPPING_FILE_MAX_BYTES>().toEqualTypeOf<1048576>()
+    expectTypeOf<MappingFile.MappingFilePair>().toEqualTypeOf<MappingFilePair>()
+    expectTypeOf<MappingFile.MappingFileV1>().toEqualTypeOf<MappingFileV1>()
+    expectTypeOf<typeof MappingFile.buildMappingFile>().toEqualTypeOf<(store: MappingStoreV2) => MappingFileV1>()
+    expectTypeOf<typeof MappingFile.serializeMappingFile>().toEqualTypeOf<(file: MappingFileV1) => Uint8Array>()
+    expectTypeOf<typeof MappingFile.mappingFileName>().toEqualTypeOf<(now: Date) => string>()
+    expectTypeOf<MappingFile.ParseMappingFileResult>().toEqualTypeOf<ParseMappingFileResult>()
+    expectTypeOf<typeof MappingFile.parseMappingFile>().toEqualTypeOf<(bytes: ArrayBuffer) => ParseMappingFileResult>()
+    expectTypeOf<typeof MappingFile.readMappingFile>().toEqualTypeOf<(file: File) => Promise<ParseMappingFileResult>>()
+    expectTypeOf<MappingFile.ExportResult>().toEqualTypeOf<ExportResult>()
+    expectTypeOf<typeof MappingFile.exportAllMappings>().toEqualTypeOf<(now: Date, storage?: Storage) => ExportResult>()
+
+    // persist
+    expectTypeOf<Persist.PersistOutcome>().toEqualTypeOf<PersistOutcome>()
+    expectTypeOf<typeof Persist.requestPersistenceOnce>().toEqualTypeOf<(manager?: StorageManager) => Promise<PersistOutcome>>()
+    expectTypeOf<typeof Persist.resetPersistenceOnceForTest>().toEqualTypeOf<() => void>()
 
     // analytics
     expectTypeOf<typeof Analytics.ALLOWED_PARAM_KEYS>().toEqualTypeOf<
