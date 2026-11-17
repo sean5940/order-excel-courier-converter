@@ -17,6 +17,7 @@ import {
   keyI3,
   optionLabels,
   readDownload,
+  selectByLabel,
   selectedLabel,
   trackDownloads,
   uploadTo,
@@ -73,7 +74,8 @@ describe('UX-order-excel-courier-converter-i4-01 품목명 열 맞춤', () => {
       const second = await openWithBothFiles(order)
       const emptied = trackDownloads(second)
       for (const [target, source] of ORDER_MAPPING) await chooseMapping(second, MAPPING_PANEL, target, source)
-      await chooseMapping(second, MAPPING_PANEL, '품목명', I4_TEXT.emptySource)
+      // 원본 열 선택 상자는 aria-label 「품목명에 넣을 열」 로 찾는다(test-plan 1절)
+      await selectByLabel(second, ITEM_SELECT, I4_TEXT.emptySource)
       await clickKey(second, keyI3('01', 'convert_button'))
       await expectDownloads(emptied, 1)
       expect(itemColumn(await readDownload(emptied[0])), '비운 품목명 열').toEqual(order.rows.map(() => ''))

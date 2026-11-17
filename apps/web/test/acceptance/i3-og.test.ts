@@ -3,12 +3,13 @@
 // 열 맞춤 파일 함수는 이 파일이 견주지 않는다. TC-009 의 화소 대조 함수는 이 파일 안에만 둔다.
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import type { Page } from 'playwright'
 import { setupAcceptanceEnv } from './support/flows'
 import { fetchResource, findTitleBoxes, metaContents, OG_PNG_PATH, OG_SOURCE_HTML, pngSize, readMetas } from './support/html'
-import { readReleaseFile } from './support/release'
+import { OUT_RELEASE_DIR, readReleaseFile } from './support/release'
 
 const env = setupAcceptanceEnv()
 
@@ -79,6 +80,7 @@ describe('UX-order-excel-courier-converter-i3 Open Graph', () => {
       for (const [path, file] of Object.entries(releaseHtml)) {
         const html = await fetchResource(`${base}${path}`)
         expect(html.status, `${path} 응답 상태`).toBe(200)
+        expect(existsSync(join(OUT_RELEASE_DIR, file)), `.ultra/out-release/${file} 가 있어야 한다`).toBe(true)
         const metas = readMetas(readReleaseFile(file))
         const images = metaContents(metas, 'og:image')
         expect(images.length, `${path} 의 og:image 개수`).toBe(1)

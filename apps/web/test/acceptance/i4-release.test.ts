@@ -15,8 +15,13 @@ const env = setupAcceptanceEnv()
 const SITE_URL = 'https://songjang-excel.web.app'
 const SITE_PREFIX = `${SITE_URL}/`
 
-/** localhost·127.0.0.1·0.0.0.0 을 호스트로 쓴 주소. 낱말만 있는 경우(`"localhost"===s.host`)는 세지 않는다 */
-const LOCAL_HOST_ADDRESS = /(?:https?:)?\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?![\w.-])/i
+/**
+ * localhost·127.0.0.1·0.0.0.0 을 호스트로 쓴 주소. `//호스트` 꼴과 함께 빌드에 박히는
+ * `"127.0.0.1:8080"`(호스트:포트 문자열)·`"127.0.0.1"` 꼴도 센다.
+ * 낱말만 있는 경우(polyfills 의 `"localhost"===s.host`)는 세지 않는다.
+ */
+const LOCAL_HOST_ADDRESS =
+  /(?:https?:)?\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?![\w.-])|["'`](?:localhost|127\.0\.0\.1|0\.0\.0\.0):\d+|["'`](?:127\.0\.0\.1|0\.0\.0\.0)["'`]/i
 
 const OG_WIDTH = 1200
 const OG_HEIGHT = 630

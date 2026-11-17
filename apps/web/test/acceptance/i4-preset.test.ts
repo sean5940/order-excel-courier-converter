@@ -112,6 +112,9 @@ describe('UX-order-excel-courier-converter-i4-01 견본 매핑 패널', () => {
       await selectByLabel(saved, keyI2('01', 'pair_select'), SMARTSTORE_CJ)
       await uploadOrderOnly(saved, order.file)
       await expectVisible(saved, keyI2('01', 'saved_notice'))
+      // 저장 안내는 짝을 고른 순간 뜰 수 있어 주문 엑셀 처리가 끝나기 전에 「패널 없음」 을 확정하지 않는다.
+      // preset_offer 가 15초 동안 없는지 먼저 기다린 뒤 패널을 본다(패널과 preset_offer 는 함께 생긴다)
+      await expectNoNewEvent(second.recorder, 'preset_offer')
       await expectNotVisible(saved, PANEL)
 
       // 6. (나) 「새 짝 만들기」 로 같은 짝을 다시 골라 올려도 패널이 없고 preset_offer 가 0건이다
