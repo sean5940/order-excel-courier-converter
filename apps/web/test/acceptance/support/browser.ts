@@ -5,7 +5,7 @@ import { chromium, type Browser, type BrowserContext, type Page, type Request } 
 
 export type CollectedEvent = { name: string; params: Record<string, string>; at: number }
 
-export type RecordedRequest = { url: string; headers: Record<string, string>; body: string }
+export type RecordedRequest = { url: string; method: string; headers: Record<string, string>; body: string }
 
 export type Recorder = {
   events: CollectedEvent[]
@@ -60,7 +60,7 @@ function recordRequest(recorder: Recorder, request: Request) {
   } catch {
     body = ''
   }
-  recorder.requests.push({ url: request.url(), headers: request.headers(), body })
+  recorder.requests.push({ url: request.url(), method: request.method(), headers: request.headers(), body })
 }
 
 export async function newHarness(
