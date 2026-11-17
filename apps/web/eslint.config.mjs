@@ -31,12 +31,17 @@ const networkRulesOff = Object.fromEntries(Object.keys(networkRules).map((name) 
 
 const xlsxPopulateMessage = 'xlsx-populate 는 시험 자료 만들기 전용이라 앱 코드에서 쓰지 않는다.'
 
-const xlsxPopulateRule = {
+const fontsourceMessage = '@fontsource 글꼴은 Open Graph 이미지를 굽는 스크립트 전용 devDependency 라 앱 코드에서 쓰지 않는다.'
+
+const appImportRule = {
   'no-restricted-imports': [
     'error',
     {
       paths: [{ name: 'xlsx-populate', message: xlsxPopulateMessage }],
-      patterns: [{ group: ['xlsx-populate/*'], message: xlsxPopulateMessage }],
+      patterns: [
+        { group: ['xlsx-populate/*'], message: xlsxPopulateMessage },
+        { group: ['@fontsource/*', '@fontsource/**'], message: fontsourceMessage },
+      ],
     },
   ],
 }
@@ -56,7 +61,7 @@ const eslintConfig = [
   {
     files: ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}', 'lib/**/*.{ts,tsx}'],
     ignores: ['**/*.test.ts', '**/*.test.tsx'],
-    rules: xlsxPopulateRule,
+    rules: appImportRule,
   },
   { files: ['test/**'], rules: { ...networkRulesOff, 'no-console': 'off' } },
 ]

@@ -1,5 +1,5 @@
 // UX-order-excel-courier-converter-i2-03 저장한 열 맞춤 화면의 인수 시험(TC-order-excel-courier-converter-i2-006·007).
-// TC 문장은 context/TASK-0d.md 3절(test-plan 2절) 원문이다. 요소는 이번 증분 Key(keyI2)로만 찾는다.
+// TC 문장은 context/TASK-0d.md 3절(test-plan 2절) 원문이다. 이전 Key 는 keyI2, 다시 올린 요소는 keyI3 로만 요소를 찾는다.
 // 관리 화면 줄은 03.mapping_row 가운데 짝 이름과 방향 글자가 든 것으로, 고치기 행은 03.edit_panel 안의 대상 열 이름 글자로 가린다(test-plan 1절).
 import { describe, expect, test } from 'vitest'
 import { sheetFile } from './support/excel'
@@ -25,6 +25,7 @@ import {
   gotoPath,
   isSourceText,
   keyI2,
+  keyI3,
   readDownload,
   rowCount,
   selectByLabel,
@@ -39,7 +40,7 @@ const env = setupAcceptanceEnv()
 const SMARTSTORE_CJ = '스마트스토어와 CJ대한통운'
 const TO_COURIER = '주문을 택배 양식으로'
 const TO_MARKET = '송장을 마켓 양식으로'
-const ROW = keyI2('03', 'mapping_row')
+const ROW = keyI3('03', 'mapping_row')
 
 function v1Mapping(
   direction: SavedMapping['direction'],
@@ -85,18 +86,18 @@ describe('UX-order-excel-courier-converter-i2-03 저장한 열 맞춤', () => {
       // 관리 화면: 옮겨 온 줄 하나
       await gotoPath(page, env.server().baseUrl, '/mappings')
       await acceptConsent(page, false)
-      await expectText(page, keyI2('03', 'screen_title'), '저장한 열 맞춤')
+      await expectText(page, keyI3('03', 'screen_title'), '저장한 열 맞춤')
       await expectVisibleCount(page, ROW, 1)
       await expectRow(page, ROW, [SMARTSTORE_CJ, TO_COURIER])
 
       // 수취인 전화 ← 수취인연락처2 로 고쳐 저장
-      await clickInRow(page, ROW, [SMARTSTORE_CJ, TO_COURIER], keyI2('03', 'edit_button'))
+      await clickInRow(page, ROW, [SMARTSTORE_CJ, TO_COURIER], keyI3('03', 'edit_button'))
       await chooseMapping(page, keyI2('03', 'edit_panel'), '수취인 전화', '수취인연락처2')
       await clickKey(page, keyI2('03', 'save_button'))
       await expectHidden(page, keyI2('03', 'edit_panel'))
 
       // 변환 화면에서 그 짝으로 주문 엑셀만 올려 변환
-      await clickKey(page, keyI2('03', 'back_link'))
+      await clickKey(page, keyI3('03', 'back_link'))
       await expectPath(page, '/')
       await acceptConsent(page, false)
       await expectOptions(page, keyI2('01', 'pair_select'), [SMARTSTORE_CJ])
@@ -110,7 +111,7 @@ describe('UX-order-excel-courier-converter-i2-03 저장한 열 맞춤', () => {
       await uploadTo(page, keyI2('01', 'order_upload'), order.file)
       await expectVisible(page, keyI2('01', 'saved_notice'))
       await expectNotVisible(page, keyI2('01', 'mapping_panel'))
-      await clickKey(page, keyI2('01', 'convert_button'))
+      await clickKey(page, keyI3('01', 'convert_button'))
       await expectDownloads(downloads, 1)
 
       const grid = await readDownload(downloads[0])
@@ -150,25 +151,25 @@ describe('UX-order-excel-courier-converter-i2-03 저장한 열 맞춤', () => {
       await expectVisibleCount(page, ROW, 2)
 
       // 2. 주문을 택배 양식으로 줄: 그대로 두기 뒤 지우기
-      await clickInRow(page, ROW, [TO_COURIER], keyI2('03', 'delete_button'))
+      await clickInRow(page, ROW, [TO_COURIER], keyI3('03', 'delete_button'))
       await expectVisibleInRow(page, ROW, [TO_COURIER], keyI2('03', 'delete_confirm'))
       await expectText(page, keyI2('03', 'delete_question'), '이 열 맞춤을 지울까요?')
       await clickInRow(page, ROW, [TO_COURIER], keyI2('03', 'keep_button'))
       await expectHidden(page, keyI2('03', 'delete_confirm'))
       await expectVisibleCount(page, ROW, 2)
-      await clickInRow(page, ROW, [TO_COURIER], keyI2('03', 'delete_button'))
+      await clickInRow(page, ROW, [TO_COURIER], keyI3('03', 'delete_button'))
       await clickInRow(page, ROW, [TO_COURIER], keyI2('03', 'confirm_delete_button'))
       await expectVisibleCount(page, ROW, 1)
       await expectRow(page, ROW, [TO_MARKET])
       expect(await rowCount(page, ROW, [TO_COURIER]), `「${TO_COURIER}」 글자가 든 줄 수`).toBe(0)
 
       // 3. 남은 줄도 지운다
-      await clickInRow(page, ROW, [TO_MARKET], keyI2('03', 'delete_button'))
+      await clickInRow(page, ROW, [TO_MARKET], keyI3('03', 'delete_button'))
       await clickInRow(page, ROW, [TO_MARKET], keyI2('03', 'confirm_delete_button'))
       await expectVisibleCount(page, ROW, 0)
-      await expectText(page, keyI2('03', 'empty_message'), '저장한 열 맞춤이 없어요')
-      await expectText(page, keyI2('03', 'empty_link'), '주문을 택배 양식으로 변환하기')
-      await clickKey(page, keyI2('03', 'empty_link'))
+      await expectText(page, keyI3('03', 'empty_message'), '저장한 열 맞춤이 없어요')
+      await expectText(page, keyI3('03', 'empty_link'), '주문을 택배 양식으로 변환하기')
+      await clickKey(page, keyI3('03', 'empty_link'))
       await expectPath(page, '/')
 
       // 4. 지운 매핑이 채워지지 않는다
@@ -190,7 +191,7 @@ describe('UX-order-excel-courier-converter-i2-03 저장한 열 맞춤', () => {
 
       // 5. 다시 열어도 빈 상태
       await gotoPath(page, env.server().baseUrl, '/mappings')
-      await expectVisible(page, keyI2('03', 'empty_message'))
+      await expectVisible(page, keyI3('03', 'empty_message'))
     },
     180_000,
   )

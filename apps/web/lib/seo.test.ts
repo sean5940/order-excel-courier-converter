@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PAGE_COPY, SERVICE_NAME, SITE_PATHS, pageMetadata, pageUrl, siteUrl } from './seo'
+import { OG_IMAGE } from './og'
+import { PAGE_COPY, SERVICE_NAME, SITE_PATHS, pageMetadata, pageUrl } from './seo'
 import type { SeoPage } from './seo'
 
 const PAGES: SeoPage[] = ['home', 'reverse', 'pricing']
@@ -9,30 +10,17 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-describe('siteUrl', () => {
-  it('환경값이 없으면 기본 운영 주소를 쓴다', () => {
-    vi.stubEnv('SDLC_SITE_URL', '')
-    vi.stubEnv('SITE_BASE_URL', '')
-    expect(siteUrl()).toBe('https://songjang-excel.web.app')
-  })
-
-  it('SDLC_SITE_URL 이 SITE_BASE_URL 보다 먼저다', () => {
-    vi.stubEnv('SDLC_SITE_URL', 'https://a.example')
-    vi.stubEnv('SITE_BASE_URL', 'https://b.example')
-    expect(siteUrl()).toBe('https://a.example')
-  })
-
-  it('SDLC_SITE_URL 이 비면 SITE_BASE_URL 을 쓴다', () => {
-    vi.stubEnv('SDLC_SITE_URL', '')
-    vi.stubEnv('SITE_BASE_URL', 'https://b.example')
-    expect(siteUrl()).toBe('https://b.example')
-  })
-
+describe('pageUrl', () => {
   it('끝의 / 를 걷어 페이지 주소에 / 가 겹치지 않는다', () => {
     vi.stubEnv('SDLC_SITE_URL', 'https://a.example//')
-    expect(siteUrl()).toBe('https://a.example')
     expect(pageUrl('home')).toBe('https://a.example/')
     expect(pageUrl('pricing')).toBe('https://a.example/pricing/')
+  })
+
+  it('SDLC_SITE_URL 만 값이 있으면 그 주소에 페이지 경로를 붙인다', () => {
+    vi.stubEnv('SDLC_SITE_URL', 'https://a.example')
+    vi.stubEnv('SITE_BASE_URL', '')
+    expect(pageUrl('reverse')).toBe('https://a.example/reverse/')
   })
 })
 
@@ -70,6 +58,20 @@ describe('pageMetadata', () => {
     const meta = pageMetadata('reverse')
     expect(meta.alternates?.canonical).toBe('https://a.example/reverse/')
     expect(meta.openGraph?.url).toBe('https://a.example/reverse/')
-    expect(meta.openGraph?.images).toEqual([expect.objectContaining({ url: '/og.png' })])
+    expect(meta.openGraph?.images).toEqual([OG_IMAGE])
+  })
+
+  it('세 색인 페이지 모두 같은 공유 이미지와 큰 이미지 카드를 단다', () => {
+    for (const page of PAGES) {
+      const meta = pageMetadata(page)
+      expect(meta.openGraph?.images).toEqual([OG_IMAGE])
+      expect(meta.twitter).toEqual(expect.objectContaining({ card: 'summary_large_image', images: [OG_IMAGE.url] }))
+    }
+  })
+
+  it('페이지 metadata 가 metadataBase 를 따로 정하지 않는다', () => {
+    for (const page of PAGES) {
+      expect(pageMetadata(page).metadataBase).toBeUndefined()
+    }
   })
 })

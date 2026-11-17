@@ -1,5 +1,5 @@
 // 두 번째 증분 암호 파일 열기 인수 시험(TC-order-excel-courier-converter-i2-001·002·003·010).
-// TC 문장은 context/TASK-0d.md 3절(test-plan 2절) 원문이다. 요소는 이번 증분 Key(keyI2)로만 찾는다.
+// TC 문장은 context/TASK-0d.md 3절(test-plan 2절) 원문이다. 이전 Key 는 keyI2, 다시 올린 요소는 keyI3 로만 요소를 찾는다.
 // 암호와 셀 값은 시험마다 다른 표지이고 암호에 한글을 섞는다. 암호 파일은 모두 시험 안에서 만든다.
 import { describe, expect, test } from 'vitest'
 import type { Page } from 'playwright'
@@ -39,6 +39,7 @@ import {
   gotoPath,
   inputValueOf,
   keyI2,
+  keyI3,
   progressTextRecorderScript,
   progressTexts,
   readDownload,
@@ -85,7 +86,7 @@ async function openOrderScreen(page: Page) {
 
 async function mapOrderAndConvert(page: Page) {
   for (const [target, source] of ORDER_MAPPING) await chooseMapping(page, keyI2('01', 'mapping_panel'), target, source)
-  await clickKey(page, keyI2('01', 'convert_button'))
+  await clickKey(page, keyI3('01', 'convert_button'))
 }
 
 /**
@@ -112,7 +113,7 @@ describe('UX-order-excel-courier-converter-i2-01 암호 파일 열기', () => {
       const { file: locked, rows } = await agileOrder('잠긴주문-TC001.xlsx', 'TC001', 20, password)
 
       const { context, recorder } = await env.harness()
-      await context.addInitScript(progressTextRecorderScript(keyI2('01', 'progress')))
+      await context.addInitScript(progressTextRecorderScript(keyI3('01', 'progress')))
       const page = await context.newPage()
       const downloads = trackDownloads(page)
       await openOrderScreen(page)
@@ -122,7 +123,7 @@ describe('UX-order-excel-courier-converter-i2-01 암호 파일 열기', () => {
       await expectVisible(page, keyI2('01', 'password_panel'))
       await expectText(page, keyI2('01', 'password_title'), '암호가 걸린 파일이에요')
       await expectNotVisible(page, keyI2('01', 'mapping_panel'))
-      await expectNotVisible(page, keyI2('01', 'convert_button'))
+      await expectNotVisible(page, keyI3('01', 'convert_button'))
       await expectEvent(recorder, 'file_locked', { 'ep.direction': 'to_courier', 'ep.market': 'smartstore' })
 
       // 파일 열기: 여는 중 표시가 나타났고 패널이 사라지며 file_unlocked 한 건
@@ -190,7 +191,7 @@ describe('UX-order-excel-courier-converter-i2-01 암호 파일 열기', () => {
       expect(await inputValueOf(page, keyI2('01', 'password_input')), '틀린 암호 뒤 입력란 값').toBe('')
       await expectPageText(page, '잠긴주문-TC002.xlsx')
       await expectNotVisible(page, keyI2('01', 'mapping_panel'))
-      await expectNotVisible(page, keyI2('01', 'convert_button'))
+      await expectNotVisible(page, keyI3('01', 'convert_button'))
       await expectNoDownloadFor(downloads, before, 5_000)
       await expectNoNewEvent(first.recorder, 'file_unlocked')
 
@@ -216,7 +217,7 @@ describe('UX-order-excel-courier-converter-i2-01 암호 파일 열기', () => {
       await expectText(page2, `${guide} ${keyI2('01', 'reupload_button')}`, '파일 다시 올리기')
       await expectNotVisible(page2, keyI2('01', 'password_input'))
       await expectNotVisible(page2, keyI2('01', 'mapping_panel'))
-      await expectNotVisible(page2, keyI2('01', 'convert_button'))
+      await expectNotVisible(page2, keyI3('01', 'convert_button'))
       await expectNoDownloadFor(downloads2, before2, 5_000)
       await expectEvent(second.recorder, 'file_locked', { 'ep.direction': 'to_courier' }, 1)
       await expectNoNewEvent(second.recorder, 'file_unlocked')
@@ -258,7 +259,7 @@ describe('UX-order-excel-courier-converter-i2-01 암호 파일 열기', () => {
       await expectEvent(recorder, 'convert_complete', { 'ep.direction': 'to_courier' })
 
       // 02: 새 짝(쿠팡·한진)으로 암호 회신 파일을 열어 변환
-      await clickKey(page, keyI2('01', 'nav_reverse'))
+      await clickKey(page, keyI3('01', 'nav_reverse'))
       const downloads2 = trackDownloads(page)
       await selectByLabel(page, keyI2('02', 'pair_select'), NEW_PAIR)
       await selectByLabel(page, keyI2('02', 'market_select'), '쿠팡')
@@ -269,7 +270,7 @@ describe('UX-order-excel-courier-converter-i2-01 암호 파일 열기', () => {
       await expectHidden(page, keyI2('02', 'password_panel'), 60_000)
       await uploadTo(page, keyI2('02', 'template_upload'), marketTemplateFile())
       for (const [target, source] of REPLY_MAPPING) await chooseMapping(page, keyI2('02', 'mapping_panel'), target, source)
-      await clickKey(page, keyI2('02', 'convert_button'))
+      await clickKey(page, keyI3('02', 'convert_button'))
       await expectDownloads(downloads2, 1)
 
       // 수집 기록: 방향마다 한 건씩
@@ -309,7 +310,7 @@ describe('UX-order-excel-courier-converter-i2-01 암호 파일 열기', () => {
         'localStorage·sessionStorage 에 든 암호나 표지 셀 값',
       ).toEqual([])
 
-      const allowed = ['direction', 'market', 'courier', 'row_count', 'mapping_source', 'feature']
+      const allowed = ['direction', 'market', 'courier', 'row_count', 'mapping_source', 'feature', 'place', 'pair_count', 'result']
       const keys = new Set<string>()
       for (const event of recorder.events) for (const name of Object.keys(event.params)) keys.add(name.replace(/^epn?\./, ''))
       expect([...keys].filter((name) => !allowed.includes(name)), '허용 밖 이벤트 매개변수 키').toEqual([])
@@ -341,7 +342,7 @@ describe('UX-order-excel-courier-converter-i2-01 암호 파일 열기', () => {
       await expectEvent(recorder, 'file_locked', {}, 1)
       await expectText(page, `${keyI2('01', 'password_panel')} ${keyI2('01', 'reupload_button')}`, '다른 파일 올리기')
       await uploadTo(page, keyI2('01', 'reupload_button'), plain)
-      await clickKey(page, keyI2('01', 'convert_button'))
+      await clickKey(page, keyI3('01', 'convert_button'))
       await expectDownloads(downloads, 1)
       const [second] = (await expectEvent(recorder, 'convert_complete', { 'ep.direction': 'to_courier' }, 2)).slice(1)
       const [lockedConvert] = await expectEvent(recorder, 'locked_convert', {}, 1)
@@ -352,7 +353,7 @@ describe('UX-order-excel-courier-converter-i2-01 암호 파일 열기', () => {
       await gotoPath(page, env.server().baseUrl, '/')
       const downloads3 = trackDownloads(page)
       await uploadTo(page, keyI2('01', 'order_upload'), plain)
-      await clickKey(page, keyI2('01', 'convert_button'))
+      await clickKey(page, keyI3('01', 'convert_button'))
       await expectDownloads(downloads3, 1)
       await expectEvent(recorder, 'convert_complete', { 'ep.direction': 'to_courier' }, 3)
       await expectNoNewEvent(recorder, 'locked_convert', {}, 1)

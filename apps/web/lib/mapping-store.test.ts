@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { ColumnMapping } from './excel/convert'
+import type { MappingFileV1, MappingFilePair } from './mapping-file'
 import {
   deletePairMapping,
   FIRST_CONVERT_KEY,
+  IMPORT_DAY_KEY,
+  importPairs,
+  isImportDay,
   isLockedDay,
   listPairs,
   loadMapping,
@@ -13,6 +17,7 @@ import {
   matchStored,
   pairId,
   recordConvert,
+  recordImport,
   recordLocked,
   savePairMapping,
   type MappingStoreV2,
@@ -298,6 +303,52 @@ describe('updatePairMapping', () => {
   it('짝은 있어도 저장하지 않은 방향이면 not_found 이다', () => {
     expect(updatePairMapping(ID, 'to_market', [], seeded())).toEqual({ ok: false, reason: 'not_found' })
   })
+
+  it('열 맞춤을 고쳐도 짝의 마지막 사용 시각과 그 방향의 저장 시각은 그대로다', () => {
+    const storage = seeded()
+    const edited = [{ target: '고객주문번호', source: '수취인명' }, { target: '받는분성명', source: null }]
+
+    updatePairMapping(ID, 'to_courier', edited, storage)
+
+    const [pair] = loaded(storage).pairs
+    expect(pair.lastUsedAt).toBe('2026-11-10T00:00:00.000Z')
+    expect(pair.mappings.to_courier?.savedAt).toBe('2026-11-10T00:00:00.000Z')
+  })
+})
+
+describe('recordImport·isImportDay', () => {
+  it('UTC 로는 전날이어도 서울 날짜로 적는다', () => {
+    const storage = fakeStorage()
+
+    recordImport(new Date('2026-12-01T15:30:00Z'), storage)
+
+    expect(storage.getItem(IMPORT_DAY_KEY)).toBe('2026-12-02')
+  })
+
+  it('들여온 날 서울 자정 1초 전이면 true 이다', () => {
+    const storage = fakeStorage()
+    recordImport(new Date('2026-11-30T14:59:59Z'), storage)
+
+    expect(isImportDay(new Date('2026-11-30T14:59:59Z'), storage)).toBe(true)
+  })
+
+  it('들여온 날 다음 날 서울 자정이 되면 false 이다', () => {
+    const storage = fakeStorage()
+    recordImport(new Date('2026-11-30T14:59:59Z'), storage)
+
+    expect(isImportDay(new Date('2026-11-30T15:00:00Z'), storage)).toBe(false)
+  })
+
+  it('날짜를 적은 적이 없으면 false 이다', () => {
+    expect(isImportDay(new Date('2026-12-02T00:00:00Z'), fakeStorage())).toBe(false)
+  })
+
+  it('저장소가 막혀 있으면 적을 때도 읽을 때도 던지지 않고 읽으면 false 이다', () => {
+    const storage = throwingStorage()
+
+    expect(() => recordImport(new Date('2026-12-02T00:00:00Z'), storage)).not.toThrow()
+    expect(isImportDay(new Date('2026-12-02T00:00:00Z'), storage)).toBe(false)
+  })
 })
 
 describe('deletePairMapping', () => {
@@ -425,5 +476,111 @@ describe('recordConvert', () => {
 
     expect(result).toEqual({ isRepeatWithin7Days: false })
     expect(storage.getItem(FIRST_CONVERT_KEY)).toBe('2026-12-05')
+  })
+})
+
+describe('importPairs', () => {
+  const NOW = new Date('2026-12-01T09:00:00.000Z')
+  const STAMP = '2026-12-01T09:00:00.000Z'
+  const FILE_MAPPING: ColumnMapping = {
+    sourceHeaders: ['가열', '나열'],
+    targetHeaders: ['A칸', 'B칸'],
+    pairs: [{ target: 'A칸', source: '나열' }, { target: 'B칸', source: '가열' }],
+  }
+  const SMARTSTORE_CJ = pairOf({
+    market: 'smartstore',
+    courier: 'cj',
+    lastUsedAt: '2026-11-20T00:00:00.000Z',
+    mappings: {
+      to_courier: { mapping: MAPPING, savedAt: '2026-11-20T00:00:00.000Z' },
+      to_market: { mapping: MAPPING, savedAt: '2026-11-19T00:00:00.000Z' },
+    },
+  })
+  const COUPANG_HANJIN = pairOf({ lastUsedAt: '2026-11-10T00:00:00.000Z' })
+
+  function fileOf(...pairs: MappingFilePair[]): MappingFileV1 {
+    return { format: 'oecc-column-mappings', version: 1, pairs }
+  }
+
+  function seeded(...pairs: SavedPair[]): Storage {
+    return fakeStorage({ [MAPPING_STORE_KEY]: JSON.stringify(storeOf(...pairs)) })
+  }
+
+  it('같은 짝은 파일에 든 방향만 바꾸고 다른 방향과 마지막 사용 시각은 그대로 둔다', () => {
+    const storage = seeded(SMARTSTORE_CJ)
+
+    importPairs(fileOf({ market: 'smartstore', courier: 'cj', mappings: { to_courier: FILE_MAPPING } }), NOW, storage)
+
+    const [pair] = loaded(storage).pairs
+    expect(pair.mappings.to_courier).toEqual({ mapping: FILE_MAPPING, savedAt: STAMP })
+    expect(pair.mappings.to_market).toEqual(SMARTSTORE_CJ.mappings.to_market)
+    expect(pair.lastUsedAt).toBe('2026-11-20T00:00:00.000Z')
+  })
+
+  it('저장본에 없는 짝은 끝에 더하고 마지막 사용 시각과 저장 시각을 들여온 시각으로 적는다', () => {
+    const storage = seeded(COUPANG_HANJIN)
+
+    importPairs(fileOf({ market: 'smartstore', courier: 'cj', mappings: { to_market: FILE_MAPPING } }), NOW, storage)
+
+    const { pairs } = loaded(storage)
+    expect(pairs.map((pair) => pair.id)).toEqual(['coupang:hanjin', 'smartstore:cj'])
+    expect(pairs[1]).toEqual({
+      id: 'smartstore:cj', market: 'smartstore', courier: 'cj', lastUsedAt: STAMP,
+      mappings: { to_market: { mapping: FILE_MAPPING, savedAt: STAMP } },
+    })
+  })
+
+  it('파일에 없는 짝은 그대로 남는다', () => {
+    const storage = seeded(COUPANG_HANJIN, SMARTSTORE_CJ)
+
+    importPairs(fileOf({ market: 'smartstore', courier: 'cj', mappings: { to_courier: FILE_MAPPING } }), NOW, storage)
+
+    expect(loaded(storage).pairs[0]).toEqual(COUPANG_HANJIN)
+  })
+
+  it('한 짝의 두 방향은 짝 하나로 세고 합계는 새 짝과 바꾼 짝을 더한 값이다', () => {
+    const storage = seeded(SMARTSTORE_CJ)
+    const file = fileOf(
+      { market: 'smartstore', courier: 'cj', mappings: { to_courier: FILE_MAPPING, to_market: FILE_MAPPING } },
+      { market: 'coupang', courier: 'hanjin', mappings: { to_courier: FILE_MAPPING } },
+      { market: 'auction', courier: 'lotte', mappings: { to_courier: FILE_MAPPING } },
+    )
+
+    const result = importPairs(file, NOW, storage)
+
+    expect(result.ok && result.summary).toEqual({ pairCount: 3, added: 2, replaced: 1 })
+  })
+
+  it('바꾼 짝은 마지막 사용 시각이 그대로라 목록에서 원래 자리를 지킨다', () => {
+    const storage = seeded(COUPANG_HANJIN, SMARTSTORE_CJ)
+    const before = listPairs(loaded(storage)).map((pair) => pair.id)
+
+    importPairs(fileOf({ market: 'coupang', courier: 'hanjin', mappings: { to_courier: FILE_MAPPING } }), NOW, storage)
+
+    expect(listPairs(loaded(storage)).map((pair) => pair.id)).toEqual(before)
+  })
+
+  it('저장본에 방향이 하나도 없는 같은 짝은 새 짝으로 세고 그 자리에서 채운다', () => {
+    const empty = pairOf({ mappings: {} })
+    const storage = seeded(empty)
+
+    const result = importPairs(fileOf({ market: 'coupang', courier: 'hanjin', mappings: { to_courier: FILE_MAPPING } }), NOW, storage)
+
+    expect(result.ok && result.summary).toEqual({ pairCount: 1, added: 1, replaced: 0 })
+    expect(loaded(storage).pairs).toEqual([
+      { id: 'coupang:hanjin', market: 'coupang', courier: 'hanjin', lastUsedAt: STAMP,
+        mappings: { to_courier: { mapping: FILE_MAPPING, savedAt: STAMP } } },
+    ])
+  })
+
+  it('저장이 막혀 쓰기가 예외를 내면 storage_unavailable 이고 저장본은 그대로다', () => {
+    const base = seeded(SMARTSTORE_CJ)
+    const before = base.getItem(MAPPING_STORE_KEY)
+    const storage = { getItem: base.getItem, setItem: () => { throw new Error('quota') } } as unknown as Storage
+
+    const result = importPairs(fileOf({ market: 'smartstore', courier: 'cj', mappings: { to_courier: FILE_MAPPING } }), NOW, storage)
+
+    expect(result).toEqual({ ok: false, reason: 'storage_unavailable' })
+    expect(base.getItem(MAPPING_STORE_KEY)).toBe(before)
   })
 })

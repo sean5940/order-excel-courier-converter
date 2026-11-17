@@ -1,5 +1,6 @@
 import { COURIERS, MARKETS, type Courier, type Direction, type Market } from './catalog'
 import { findMissingColumns, seoulDateString, type ColumnMapping, type MappingPair } from './excel/convert'
+import type { MappingFileV1 } from './mapping-file'
 
 export type SavedMapping = { version: 1; direction: Direction; market: Market; courier: Courier;
   mapping: ColumnMapping; savedAt: string }
@@ -207,10 +208,10 @@ export function updatePairMapping(id: string, direction: Direction, pairs: Mappi
   if (!loaded.ok) return loaded
   const stored = getStoredMapping(loaded.store, id, direction)
   if (stored === null) return { ok: false, reason: 'not_found' }
-  // 저장된 원본 열 밖의 source 는 그 줄만 비운다. 시그니처에 now 가 없어 저장 시각은 지금 시각이다
+  // 저장된 원본 열 밖의 source 는 그 줄만 비운다. 열 짝만 바꾸고 저장 시각은 그대로 둬 목록 순서가 안 바뀐다
   const fixed = pairs.map((pair): MappingPair =>
     (pair.source !== null && !stored.mapping.sourceHeaders.includes(pair.source) ? { ...pair, source: null } : pair))
-  const updated: StoredMapping = { mapping: { ...stored.mapping, pairs: fixed }, savedAt: new Date().toISOString() }
+  const updated: StoredMapping = { mapping: { ...stored.mapping, pairs: fixed }, savedAt: stored.savedAt }
   const store: MappingStoreV2 = {
     version: 2,
     pairs: loaded.store.pairs.map((pair) => (pair.id === id ? { ...pair, mappings: { ...pair.mappings, [direction]: updated } } : pair)),
@@ -260,6 +261,70 @@ export function recordLocked(now: Date, storage?: Storage): void {   // 암호 �
 export function isLockedDay(now: Date, storage?: Storage): boolean {
   try {
     return (storage ?? defaultStorage())?.getItem(LOCKED_DAY_KEY) === seoulDateString(now)
+  } catch {
+    return false
+  }
+}
+
+export function savedPairCount(store: MappingStoreV2): number {
+  return listPairs(store).length
+}
+export type ImportSummary = { pairCount: number; added: number; replaced: number }
+
+// 파일 객체를 그대로 넣지 않고 열 맞춤 세 칸을 새 객체로 옮겨 담는다
+function copyMapping(mapping: ColumnMapping): ColumnMapping {
+  return {
+    sourceHeaders: [...mapping.sourceHeaders],
+    targetHeaders: [...mapping.targetHeaders],
+    pairs: mapping.pairs.map(({ target, source }) => ({ target, source })),
+  }
+}
+
+export function importPairs(file: MappingFileV1, now: Date,
+  storage?: Storage): { ok: true; store: MappingStoreV2; summary: ImportSummary } | StoreFailure {
+  const loaded = loadStore(storage)
+  if (!loaded.ok) return loaded
+  const stamp = now.toISOString()
+  const pairs = [...loaded.store.pairs]
+  let added = 0
+  let replaced = 0
+  for (const incoming of file.pairs) {
+    const id = pairId(incoming.market, incoming.courier)
+    const imported: SavedPair['mappings'] = {}
+    for (const direction of DIRECTIONS) {
+      const mapping = incoming.mappings[direction]
+      if (mapping !== undefined) imported[direction] = { mapping: copyMapping(mapping), savedAt: stamp }
+    }
+    const index = pairs.findIndex((pair) => pair.id === id)
+    const existing = index === -1 ? undefined : pairs[index]
+    if (existing !== undefined && DIRECTIONS.some((direction) => existing.mappings[direction] !== undefined)) {
+      // 같은 짝은 파일에 든 방향만 바꾸고 마지막 사용 시각을 둬 목록의 원래 자리를 지킨다
+      pairs[index] = { ...existing, mappings: { ...existing.mappings, ...imported } }
+      replaced += 1
+      continue
+    }
+    const next: SavedPair = { id, market: incoming.market, courier: incoming.courier, lastUsedAt: stamp, mappings: imported }
+    // 방향이 하나도 없는 빈 짝은 화면에 안 보이던 짝이라 새 짝으로 센다
+    if (index === -1) pairs.push(next)
+    else pairs[index] = next
+    added += 1
+  }
+  const store: MappingStoreV2 = { version: 2, pairs }
+  if (!writeStore(store, storage)) return { ok: false, reason: 'storage_unavailable' }
+  return { ok: true, store, summary: { pairCount: added + replaced, added, replaced } }
+}
+export const IMPORT_DAY_KEY = 'oecc.import_day.v1'
+export function recordImport(now: Date, storage?: Storage): void {   // 열 맞춤 파일을 들여온 날(Asia/Seoul 날짜)만 적는다
+  try {
+    (storage ?? defaultStorage())?.setItem(IMPORT_DAY_KEY, seoulDateString(now))
+  } catch {
+    // 저장이 막혀도 들여오기 결과는 화면에 나온다
+  }
+}
+
+export function isImportDay(now: Date, storage?: Storage): boolean {
+  try {
+    return (storage ?? defaultStorage())?.getItem(IMPORT_DAY_KEY) === seoulDateString(now)
   } catch {
     return false
   }

@@ -71,6 +71,11 @@ export function viewOf(state: MappingsState): 'loading' | 'error' | 'empty' | 'l
   return state.pairs.length === 0 ? 'empty' : 'list'
 }
 
+// 열 맞춤 파일 패널은 목록을 읽은 뒤(빈 목록 포함)에만 보인다. 저장 공간이 막혔으면 숨긴다
+export function showsTransfer(state: MappingsState): boolean {
+  return state.view === 'ready'
+}
+
 // 화면에 보일 열. 송장을 마켓 양식으로 방향은 변환 화면 02 처럼 주문번호·송장 열만 보인다
 export function visibleIndexes(direction: Direction, mapping: ColumnMapping): number[] {
   const visible = direction === 'to_market' ? new Set(marketVisibleTargets(mapping.targetHeaders)) : null

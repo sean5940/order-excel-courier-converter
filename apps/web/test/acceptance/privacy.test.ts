@@ -7,7 +7,7 @@ import { acceptConsent, expectDownloads, expectEvent, gotoPath } from './support
 
 const env = setupAcceptanceEnv()
 
-const ALLOWED_PARAM_KEYS = ['direction', 'market', 'courier', 'row_count', 'mapping_source', 'feature']
+const ALLOWED_PARAM_KEYS = ['direction', 'market', 'courier', 'row_count', 'mapping_source', 'feature', 'place', 'pair_count', 'result']
 
 /** 퍼센트 디코딩(폼 인코딩의 + 는 공백)한 글자. 디코딩이 깨지면 원문을 그대로 쓴다 */
 function decoded(text: string): string {

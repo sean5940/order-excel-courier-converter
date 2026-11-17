@@ -1,5 +1,5 @@
 // UX-order-excel-courier-converter-01 주문을 택배 양식으로 화면의 인수 시험(이전 증분).
-// TC 문장은 이전 증분 test-plan 2절 원문이다. 두 번째 증분이 화면 Key 를 새 접두로 바꿔 요소를 keyI2 로 찾는다(이번 test-plan 5절).
+// TC 문장은 이전 증분 test-plan 2절 원문이다. 이전 Key 는 keyI2, 세 번째 증분이 다시 올린 요소는 keyI3 로 찾는다(이번 test-plan 5절).
 // TC-order-excel-courier-converter-007 은 이번 계획 TC-order-excel-courier-converter-i2-002 4단계가 대체해 지웠다.
 import { describe, expect, test } from 'vitest'
 import type { Download, Page } from 'playwright'
@@ -22,6 +22,7 @@ import {
   eventsMatching,
   gotoPath,
   keyI2,
+  keyI3,
   progressObserverScript,
   progressSeen,
   readDownload,
@@ -40,7 +41,7 @@ const env = setupAcceptanceEnv()
  */
 async function expectNoConversion(page: Page, downloads: Download[], uploadTemplate = true) {
   await expectNotVisible(page, keyI2('01', 'mapping_panel'))
-  await expectNotVisible(page, keyI2('01', 'convert_button'))
+  await expectNotVisible(page, keyI3('01', 'convert_button'))
   const before = downloads.length
   if (uploadTemplate) await uploadTo(page, keyI2('01', 'template_upload'), courierTemplateFile())
   await expectNoDownloadFor(downloads, before, 5_000)
@@ -51,7 +52,7 @@ describe('UX-order-excel-courier-converter-01 주문을 택배 양식으로', ()
     'TC-order-excel-courier-converter-001 주문 엑셀이 택배사 양식으로 바뀌어 내려받아진다',
     async () => {
       const { context, recorder } = await env.harness()
-      await context.addInitScript(progressObserverScript(keyI2('01', 'progress')))
+      await context.addInitScript(progressObserverScript(keyI3('01', 'progress')))
       const page = await context.newPage()
       await gotoPath(page, env.server().baseUrl, '/')
       await acceptConsent(page)
@@ -114,11 +115,11 @@ describe('UX-order-excel-courier-converter-01 주문을 택배 양식으로', ()
 
       await expectTextContains(page, keyI2('01', 'saved_notice'), '저장해 둔 열 맞춤을 불러왔어요')
       await expectNotVisible(page, keyI2('01', 'mapping_panel'))
-      await expectEnabled(page, keyI2('01', 'convert_button'))
+      await expectEnabled(page, keyI3('01', 'convert_button'))
       // 두 번째 증분: 저장한 짝이 있으면 마켓·택배사 선택 상자가 숨고 짝 선택 상자가 그 짝을 고른다(이번 test-plan 5절)
       expect(await selectedLabel(page, keyI2('01', 'pair_select')), '저장한 짝 선택 값').toBe('스마트스토어와 CJ대한통운')
 
-      await clickKey(page, keyI2('01', 'convert_button'))
+      await clickKey(page, keyI3('01', 'convert_button'))
       await expectDownloads(downloads, 1)
       const grid = await readDownload(downloads[0])
       expect(grid[0]?.map((cell) => cell.v), '첫 행은 견본 머리글 순서').toEqual(COURIER_TEMPLATE_HEADERS)
@@ -223,7 +224,7 @@ describe('UX-order-excel-courier-converter-01 주문을 택배 양식으로', ()
       await clickKey(page4, keyI2('01', 'edit_mapping'))
       // 이미 맞춘 열 하나(받는분주소 ← 배송지주소)를 다른 원본 열로 바꾼다
       await chooseMapping(page4, keyI2('01', 'mapping_panel'), '받는분주소', '상품명')
-      await clickKey(page4, keyI2('01', 'convert_button'))
+      await clickKey(page4, keyI3('01', 'convert_button'))
       await expectDownloads(downloads4, 1)
       await expectEvent(recorder, 'convert_complete', { 'ep.mapping_source': 'new' }, 2)
       await sleep(3_000)

@@ -18,6 +18,7 @@ import {
   initialState,
   listRows,
   reducer,
+  showsTransfer,
   viewOf,
   type MappingsState,
   type OpenRow,
@@ -162,6 +163,20 @@ describe('저장한 열 맞춤 목록', () => {
 
     expect(viewOf(state)).toBe('error')
     expect(state).toEqual({ view: 'error' })
+  })
+})
+
+describe('열 맞춤 파일 패널 보임', () => {
+  it('저장 공간을 읽지 못하면 열 맞춤 파일 패널이 숨는다', () => {
+    expect(showsTransfer(opened(throwingStorage()))).toBe(false)
+  })
+
+  it('저장본을 읽기 전에는 열 맞춤 파일 패널이 숨는다', () => {
+    expect(showsTransfer(initialState)).toBe(false)
+  })
+
+  it('저장한 열 맞춤이 하나도 없어도 열 맞춤 파일 패널이 보인다', () => {
+    expect(showsTransfer(opened(fakeStorage()))).toBe(true)
   })
 })
 
