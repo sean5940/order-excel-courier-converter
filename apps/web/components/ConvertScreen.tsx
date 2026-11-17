@@ -7,14 +7,23 @@ import type { Direction } from '../lib/catalog'
 import { downloadBytes } from '../lib/download'
 import { convertInChunks, resultFileName, writeWorkbook } from '../lib/excel/convert'
 import { readFile } from '../lib/excel/read'
-import { loadMapping, recordConvert, saveMapping, type SavedMapping } from '../lib/mapping-store'
+import { listPairs, loadStore, recordConvert, savePairMapping } from '../lib/mapping-store'
 import { ConvertAction } from './convert/ConvertAction'
 import { COMMON_COPY, SCREEN_COPY, uxKey } from './convert/copy'
 import { FilePanel } from './convert/FilePanel'
 import { IssuePanel } from './convert/IssuePanel'
 import { MappingPanel } from './convert/MappingPanel'
+import { MappingsLink } from './convert/MappingsLink'
 import { SavedNotice } from './convert/SavedNotice'
-import { initialState, mappingSourceOf, screenReducer, showsSavedNotice } from './convert/state'
+import {
+  initialState,
+  mappingSourceOf,
+  screenReducer,
+  showsMarketCourier,
+  showsPairSelect,
+  showsSavedNotice,
+  showsTemplateUpload,
+} from './convert/state'
 import { StepTabs } from './convert/StepTabs'
 
 export function ConvertScreen(props: { direction: Direction }): JSX.Element {
@@ -24,7 +33,9 @@ export function ConvertScreen(props: { direction: Direction }): JSX.Element {
   const viewTracked = useRef(false)
 
   useEffect(() => {
-    dispatch({ type: 'saved_loaded', saved: loadMapping(direction) })
+    // 저장 공간을 못 읽으면 짝 없이(첫 방문 꼴로) 시작한다
+    const loaded = loadStore()
+    dispatch({ type: 'store_loaded', store: loaded.ok ? listPairs(loaded.store) : [] })
     if (viewTracked.current) return
     viewTracked.current = true
     track({ name: 'upload_view', params: { direction } })
@@ -50,13 +61,14 @@ export function ConvertScreen(props: { direction: Direction }): JSX.Element {
       const aoa = await convertInChunks(data, mapping, (done, total) => dispatch({ type: 'convert_progress', done, total }))
       const now = new Date()
       downloadBytes(writeWorkbook(aoa), resultFileName(direction, now))
+      // 저장이 막혀도 변환과 내려받기는 그대로 끝낸다
+      const saved = savePairMapping(market, courier, direction, mapping, now)
       track({ name: 'convert_complete', params: { direction, market, courier, row_count: rowCount, mapping_source: mappingSource } })
-      const saved: SavedMapping = { version: 1, direction, market, courier, mapping, savedAt: now.toISOString() }
-      saveMapping(saved)
       if (recordConvert(now).isRepeatWithin7Days && mappingSource === 'saved') {
         track({ name: 'repeat_convert', params: { direction, market, courier, row_count: rowCount } })
       }
-      dispatch({ type: 'convert_finished', saved })
+      if (saved.ok && saved.pairAdded) track({ name: 'pair_add', params: { market, courier } })
+      dispatch({ type: 'convert_finished', store: saved.ok ? listPairs(saved.store) : null })
     } catch {
       dispatch({ type: 'convert_failed' })
     }
@@ -67,6 +79,9 @@ export function ConvertScreen(props: { direction: Direction }): JSX.Element {
   return (
     <div className="mt-4 flex flex-col gap-4">
       <div className="flex flex-col gap-2">
+        <div className="flex justify-end">
+          <MappingsLink copy={copy} />
+        </div>
         <StepTabs copy={copy} direction={direction} />
         <p data-ux-key={uxKey(copy, 'privacy_note')} className="text-label text-ink-muted">
           {COMMON_COPY.privacyNote}
@@ -74,11 +89,17 @@ export function ConvertScreen(props: { direction: Direction }): JSX.Element {
       </div>
       <FilePanel
         copy={copy}
+        pairs={state.store}
+        selection={state.selection}
+        showsPairSelect={showsPairSelect(state)}
+        showsMarketCourier={showsMarketCourier(state)}
+        showsTemplateUpload={showsTemplateUpload(state)}
         market={state.market}
         courier={state.courier}
         data={data}
         templateName={state.template?.fileName ?? null}
         busy={busy}
+        onPair={(selection) => dispatch({ type: 'pair_selected', selection })}
         onMarket={(market) => dispatch({ type: 'market_changed', market })}
         onCourier={(courier) => dispatch({ type: 'courier_changed', courier })}
         onData={readData}

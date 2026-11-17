@@ -43,27 +43,6 @@ export function loadMapping(direction: Direction, storage?: Storage): SavedMappi
   }
 }
 
-export function saveMapping(entry: SavedMapping, storage?: Storage): void {               // 그 방향의 이전 값을 덮어쓴다
-  try {
-    (storage ?? defaultStorage())?.setItem(mappingStorageKey(entry.direction), JSON.stringify(entry))
-  } catch {
-    // 저장이 막혀도 변환은 계속된다
-  }
-}
-
-export type SavedMatch =
-  | { kind: 'none' }
-  | { kind: 'applied'; mapping: ColumnMapping }
-  | { kind: 'missing'; columns: string[] }
-
-export function matchSaved(saved: SavedMapping | null, market: Market, courier: Courier,
-  sourceHeaders: string[]): SavedMatch {
-  if (saved === null || saved.market !== market || saved.courier !== courier) return { kind: 'none' }
-  const columns = findMissingColumns(saved.mapping, sourceHeaders)
-  if (columns.length > 0) return { kind: 'missing', columns }
-  return { kind: 'applied', mapping: { ...saved.mapping, sourceHeaders } }
-}
-
 export const FIRST_CONVERT_KEY = 'oecc.first_convert.v1'
 
 const DAY_MS = 24 * 60 * 60 * 1000

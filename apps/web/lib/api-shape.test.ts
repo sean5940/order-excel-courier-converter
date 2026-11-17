@@ -44,10 +44,6 @@ type SavedMapping = {
   mapping: ColumnMapping
   savedAt: string
 }
-type SavedMatch =
-  | { kind: 'none' }
-  | { kind: 'applied'; mapping: ColumnMapping }
-  | { kind: 'missing'; columns: string[] }
 type StoredMapping = { mapping: ColumnMapping; savedAt: string }
 type SavedPair = {
   id: string
@@ -127,11 +123,6 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<MappingStore.SavedMapping>().toEqualTypeOf<SavedMapping>()
     expectTypeOf<typeof MappingStore.mappingStorageKey>().toEqualTypeOf<(direction: Direction) => string>()
     expectTypeOf<typeof MappingStore.loadMapping>().toEqualTypeOf<(direction: Direction, storage?: Storage) => SavedMapping | null>()
-    expectTypeOf<typeof MappingStore.saveMapping>().toEqualTypeOf<(entry: SavedMapping, storage?: Storage) => void>()
-    expectTypeOf<MappingStore.SavedMatch>().toEqualTypeOf<SavedMatch>()
-    expectTypeOf<typeof MappingStore.matchSaved>().toEqualTypeOf<
-      (saved: SavedMapping | null, market: Market, courier: Courier, sourceHeaders: string[]) => SavedMatch
-    >()
     expectTypeOf<typeof MappingStore.FIRST_CONVERT_KEY>().toEqualTypeOf<'oecc.first_convert.v1'>()
     expectTypeOf<typeof MappingStore.recordConvert>().toEqualTypeOf<(now: Date, storage?: Storage) => { isRepeatWithin7Days: boolean }>()
     expectTypeOf<typeof MappingStore.MAPPING_STORE_KEY>().toEqualTypeOf<'oecc.mappings.v2'>()

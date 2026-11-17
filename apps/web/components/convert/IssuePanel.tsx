@@ -1,6 +1,6 @@
 import { CircleAlert, LockKeyhole } from 'lucide-react'
 import type { JSX } from 'react'
-import { COMMON_COPY, savedOrLockedKey, uxKey, type ScreenCopy } from './copy'
+import { COMMON_COPY, uxKey, uxKeyOf01, type ScreenCopy } from './copy'
 import type { Issue } from './state'
 import { UploadButton } from './UploadButton'
 
@@ -17,7 +17,7 @@ function errorText(copy: ScreenCopy, issue: Issue): { title: string; body: strin
   }
 }
 
-// 파일 칸 아래의 오류 패널 또는 암호 안내. 「파일 다시 올리기」 로 고른 파일은 오류를 낸 파일 칸(원본·견본)에 다시 넣는다
+// 파일 칸 아래의 오류 패널 또는 풀 수 없는 암호 방식 안내. 「파일 다시 올리기」 로 고른 파일은 오류를 낸 파일 칸(원본·견본)에 다시 넣는다
 export function IssuePanel(props: { copy: ScreenCopy; issue: Issue; busy: boolean; onReupload: (file: File) => void }): JSX.Element {
   const { copy, issue } = props
   const reupload = (
@@ -32,13 +32,14 @@ export function IssuePanel(props: { copy: ScreenCopy; issue: Issue; busy: boolea
 
   if (issue.kind === 'encrypted' || issue.kind === 'encrypted_unsupported') {
     return (
-      <section role="alert" data-ux-key={savedOrLockedKey(copy, 'locked_guide')} className={PANEL}>
+      <section role="alert" data-ux-key={uxKeyOf01(copy, 'unsupported_guide')} className={PANEL}>
         <div className="flex items-center gap-2">
           <LockKeyhole aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0 text-ink" />
-          <h2 data-ux-key={savedOrLockedKey(copy, 'locked_title')} className="text-section font-bold">
-            {COMMON_COPY.lockedTitle}
+          <h2 data-ux-key={uxKeyOf01(copy, 'unsupported_title')} className="text-section font-bold">
+            {COMMON_COPY.unsupportedTitle}
           </h2>
         </div>
+        <p className="text-body">{COMMON_COPY.unsupportedBody}</p>
         <ol className="flex list-decimal flex-col gap-1 pl-6 text-body">
           {COMMON_COPY.lockedSteps.map((step) => (
             <li key={step}>{step}</li>

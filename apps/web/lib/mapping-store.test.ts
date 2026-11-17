@@ -10,12 +10,10 @@ import {
   LOCKED_DAY_KEY,
   MAPPING_STORE_KEY,
   mappingStorageKey,
-  matchSaved,
   matchStored,
   pairId,
   recordConvert,
   recordLocked,
-  saveMapping,
   savePairMapping,
   type MappingStoreV2,
   type SavedMapping,
@@ -55,18 +53,15 @@ const SAVED: SavedMapping = {
   savedAt: '2026-11-16T00:00:00.000Z',
 }
 
-describe('saveMapping·loadMapping', () => {
+describe('loadMapping', () => {
   it('저장한 열 맞춤을 같은 방향으로 불러오면 저장한 값 그대로 돌아온다', () => {
-    const storage = fakeStorage()
-
-    saveMapping(SAVED, storage)
+    const storage = fakeStorage({ [mappingStorageKey('to_courier')]: JSON.stringify(SAVED) })
 
     expect(loadMapping('to_courier', storage)).toEqual(SAVED)
   })
 
   it('다른 방향으로 불러오면 null 이다', () => {
-    const storage = fakeStorage()
-    saveMapping(SAVED, storage)
+    const storage = fakeStorage({ [mappingStorageKey('to_courier')]: JSON.stringify(SAVED) })
 
     expect(loadMapping('to_market', storage)).toBeNull()
   })
@@ -88,25 +83,6 @@ describe('saveMapping·loadMapping', () => {
     const storage = fakeStorage({ [mappingStorageKey('to_courier')]: JSON.stringify(broken) })
 
     expect(loadMapping('to_courier', storage)).toBeNull()
-  })
-})
-
-describe('matchSaved', () => {
-  it('저장본이 다른 택배사로 만든 것이면 none 이다', () => {
-    expect(matchSaved(SAVED, 'smartstore', 'hanjin', ['주문번호', '수취인명'])).toEqual({ kind: 'none' })
-  })
-
-  it('올린 파일 머리글에 저장한 원본 열이 빠져 있으면 빠진 열 이름과 함께 missing 이다', () => {
-    expect(matchSaved(SAVED, 'smartstore', 'cj', ['주문번호'])).toEqual({ kind: 'missing', columns: ['수취인명'] })
-  })
-
-  it('같은 마켓·택배사이고 저장한 원본 열이 모두 있으면 지금 머리글로 바꾼 저장본 열 맞춤을 적용한다', () => {
-    const sourceHeaders = ['수취인명', '주문번호', '메모']
-
-    expect(matchSaved(SAVED, 'smartstore', 'cj', sourceHeaders)).toEqual({
-      kind: 'applied',
-      mapping: { ...MAPPING, sourceHeaders },
-    })
   })
 })
 

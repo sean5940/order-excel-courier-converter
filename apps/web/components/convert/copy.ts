@@ -6,6 +6,8 @@ export const COMMON_COPY = {
   navReverse: '송장을 마켓 양식으로',
   privacyNote: '파일은 이 브라우저 안에서만 읽어요. 어디에도 보내지 않아요.',
   filePanelTitle: '파일 올리기',
+  pairSelectLabel: '저장한 짝',
+  newPair: '새 짝 만들기',
   marketLabel: '마켓',
   courierLabel: '택배사',
   mappingTitle: '열 맞추기',
@@ -18,7 +20,8 @@ export const COMMON_COPY = {
   missingTitle: '필요한 열을 찾지 못했어요',
   missingBody: (columns: string[]) => `저장해 둔 열 맞춤의 「${columns.join(', ')}」 열이 이 파일에 없어요.`,
   reupload: '파일 다시 올리기',
-  lockedTitle: '암호가 걸린 파일이에요',
+  unsupportedTitle: '이 파일의 암호 방식은 여기서 열 수 없어요',
+  unsupportedBody: '엑셀에서 암호를 풀어 다시 저장하면 바로 변환할 수 있어요.',
   lockedSteps: [
     '엑셀에서 파일을 열고 암호를 넣어요.',
     '암호 설정에서 암호를 지우고 .xlsx 형식으로 저장해요.',
@@ -26,6 +29,7 @@ export const COMMON_COPY = {
   ],
   savedNotice: '저장해 둔 열 맞춤을 불러왔어요',
   editMapping: '열 맞춤 고치기',
+  mappingsLink: '저장한 열 맞춤 관리',
   rowCount: (count: number) => `${count}행`,
 } as const
 
@@ -39,8 +43,6 @@ export type ScreenCopy = {
   convertButton: string
   noRowsTitle: string
   noRowsBody: string
-  // 02 레지스트리에는 저장 알림·열 맞춤 고치기·암호 안내 Key 가 없다
-  hasSavedAndLockedKeys: boolean
 }
 
 export const SCREEN_COPY: Record<Direction, ScreenCopy> = {
@@ -54,7 +56,6 @@ export const SCREEN_COPY: Record<Direction, ScreenCopy> = {
     convertButton: '택배사 양식으로 변환',
     noRowsTitle: '주문 행이 없어요',
     noRowsBody: '머리글 아래에 주문이 한 줄도 없어요. 판매자센터에서 주문을 다시 내려받아 주세요.',
-    hasSavedAndLockedKeys: true,
   },
   to_market: {
     screen: '02',
@@ -66,15 +67,14 @@ export const SCREEN_COPY: Record<Direction, ScreenCopy> = {
     convertButton: '마켓 일괄 발송 양식으로 변환',
     noRowsTitle: '회신 행이 없어요',
     noRowsBody: '머리글 아래에 송장 회신이 한 줄도 없어요. 택배사에서 받은 파일을 다시 확인해 주세요.',
-    hasSavedAndLockedKeys: false,
   },
 }
 
 export function uxKey(copy: ScreenCopy, element: string): string {
-  return `ux.order_excel_courier_converter.${copy.screen}.${element}`
+  return `ux.order_excel_courier_converter_i2.${copy.screen}.${element}`
 }
 
-/** 02 레지스트리에 없는 요소는 Key 를 달지 않는다 */
-export function savedOrLockedKey(copy: ScreenCopy, element: string): string | undefined {
-  return copy.hasSavedAndLockedKeys ? uxKey(copy, element) : undefined
+/** 01 레지스트리에만 있는 요소(password_error·unsupported_guide·unsupported_title·new_pair_note)는 02 에서 Key 를 달지 않는다 */
+export function uxKeyOf01(copy: ScreenCopy, element: string): string | undefined {
+  return copy.screen === '01' ? uxKey(copy, element) : undefined
 }

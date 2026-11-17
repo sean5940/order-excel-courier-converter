@@ -2,7 +2,7 @@ import type { MappingSource } from '../../lib/analytics'
 import { COURIERS, MARKETS, type Courier, type Direction, type Market } from '../../lib/catalog'
 import { marketVisibleTargets, suggestMapping, type ColumnMapping, type MappingPair } from '../../lib/excel/convert'
 import type { ReadResult, SheetData, parseTemplateFile } from '../../lib/excel/read'
-import { matchSaved, type SavedMapping } from '../../lib/mapping-store'
+import { matchStored, pairId, type SavedPair, type StoredMapping } from '../../lib/mapping-store'
 
 export type FileSlot = 'data' | 'template'
 export type Issue =
@@ -10,13 +10,18 @@ export type Issue =
   | { kind: 'missing_columns'; from: 'data'; columns: string[] }
 export type TemplateResult = ReturnType<typeof parseTemplateFile>
 
+// 「저장한 짝」 선택 상자에서 고른 값. 맨 끝 「새 짝 만들기」 가 new 다
+export type PairSelection = { kind: 'pair'; id: string } | { kind: 'new' }
+
 export type ScreenState = {
   direction: Direction
-  saved: SavedMapping | null
+  // 매핑이 하나 이상 있는 저장한 짝(마지막으로 쓴 순서)
+  store: SavedPair[]
+  selection: PairSelection
   market: Market
   courier: Courier
   data: SheetData | null
-  // 이번에 올린 견본. 저장한 열 맞춤을 쓸 때는 비어 있을 수 있다
+  // 이번에 올린 견본. 짝의 저장한 열 맞춤을 쓸 때는 비어 있다
   template: { fileName: string; headers: string[] } | null
   mapping: ColumnMapping | null
   // 저장본에서 불러온 열 맞춤인가
@@ -29,7 +34,8 @@ export type ScreenState = {
 }
 
 export type ScreenAction =
-  | { type: 'saved_loaded'; saved: SavedMapping | null }
+  | { type: 'store_loaded'; store: SavedPair[] }
+  | { type: 'pair_selected'; selection: PairSelection }
   | { type: 'market_changed'; market: Market }
   | { type: 'courier_changed'; courier: Courier }
   | { type: 'data_read'; result: ReadResult }
@@ -38,14 +44,16 @@ export type ScreenAction =
   | { type: 'edit_opened' }
   | { type: 'convert_started'; total: number }
   | { type: 'convert_progress'; done: number; total: number }
-  | { type: 'convert_finished'; saved: SavedMapping }
+  // 저장이 막혔으면 store 가 null 이다
+  | { type: 'convert_finished'; store: SavedPair[] | null }
   | { type: 'convert_failed' }
 
-// 첫 렌더는 서버 HTML 과 같아야 해서 저장본은 마운트 뒤 saved_loaded 로 받는다
+// 첫 렌더는 서버 HTML 과 같아야 해서 저장본은 마운트 뒤 store_loaded 로 받는다
 export function initialState(direction: Direction): ScreenState {
   return {
     direction,
-    saved: null,
+    store: [],
+    selection: { kind: 'new' },
     market: MARKETS[0],
     courier: COURIERS[0],
     data: null,
@@ -56,10 +64,6 @@ export function initialState(direction: Direction): ScreenState {
     issue: null,
     progress: null,
   }
-}
-
-function sameHeaders(a: string[], b: string[]): boolean {
-  return a.length === b.length && a.every((header, index) => header === b[index])
 }
 
 function samePairs(a: MappingPair[], b: MappingPair[]): boolean {
@@ -74,51 +78,63 @@ export function suggestFor(direction: Direction, sourceHeaders: string[], target
   return { sourceHeaders, targetHeaders, pairs }
 }
 
+/** 고른 짝에 이 방향 저장 매핑이 있으면 그것, 새 짝이거나 없으면 null */
+function storedFor(state: ScreenState): StoredMapping | null {
+  const { selection } = state
+  if (selection.kind === 'new') return null
+  return state.store.find((pair) => pair.id === selection.id)?.mappings[state.direction] ?? null
+}
+
+// 짝·견본·파일이 바뀔 때마다 열 맞춤을 다시 정한다(구현 문서 A9)
+function derive(state: ScreenState): ScreenState {
+  const base = { ...state, editing: false }
+  const stored = storedFor(state)
+  if (stored === null) {
+    const mapping = state.data !== null && state.template !== null ? suggestFor(state.direction, state.data.headers, state.template.headers) : null
+    return { ...base, mapping, fromSaved: false }
+  }
+  if (state.data === null) return { ...base, mapping: null, fromSaved: false }
+  const match = matchStored(stored, state.data.headers)
+  if (match.kind === 'missing') {
+    return { ...base, data: null, mapping: null, fromSaved: false, issue: { kind: 'missing_columns', from: 'data', columns: match.columns } }
+  }
+  return { ...base, mapping: match.kind === 'applied' ? match.mapping : null, fromSaved: match.kind === 'applied' }
+}
+
+function selectPair(state: ScreenState, selection: PairSelection): ScreenState {
+  const pair = selection.kind === 'pair' ? state.store.find((item) => item.id === selection.id) : undefined
+  return pair === undefined ? { ...state, selection } : { ...state, selection, market: pair.market, courier: pair.courier }
+}
+
 function afterDataRead(state: ScreenState, result: ReadResult): ScreenState {
   if (!result.ok) {
     return { ...state, data: null, mapping: null, fromSaved: false, editing: false, issue: { kind: result.error.kind, from: 'data' } }
   }
-  const sheet = result.sheet
   const issue = state.issue?.from === 'data' ? null : state.issue
-  const { saved, template } = state
-  // 견본을 이번에 안 올렸거나 저장본과 같은 머리글의 견본을 올렸을 때만 저장한 열 맞춤을 쓴다
-  if (template === null || (saved !== null && sameHeaders(template.headers, saved.mapping.targetHeaders))) {
-    const match = matchSaved(saved, state.market, state.courier, sheet.headers)
-    if (match.kind === 'applied') {
-      return { ...state, issue, data: sheet, mapping: match.mapping, fromSaved: true, editing: false }
-    }
-    if (match.kind === 'missing') {
-      const missing: Issue = { kind: 'missing_columns', from: 'data', columns: match.columns }
-      return { ...state, data: null, mapping: null, fromSaved: false, editing: false, issue: missing }
-    }
-  }
-  const mapping = template === null ? null : suggestFor(state.direction, sheet.headers, template.headers)
-  return { ...state, issue, data: sheet, mapping, fromSaved: false, editing: false }
+  return derive({ ...state, data: result.sheet, issue })
 }
 
 function afterTemplateRead(state: ScreenState, fileName: string, result: TemplateResult): ScreenState {
   if (!result.ok) return { ...state, template: null, issue: { kind: result.error.kind, from: 'template' } }
-  const template = { fileName, headers: result.headers }
   const issue = state.issue?.from === 'template' ? null : state.issue
-  if (state.data === null) return { ...state, template, issue }
-  // 저장한 열 맞춤을 쓰는 중에 같은 머리글의 견본을 올리면 그대로 둔다
-  if (state.fromSaved && state.mapping !== null && sameHeaders(template.headers, state.mapping.targetHeaders)) {
-    return { ...state, template, issue }
-  }
-  const mapping = suggestFor(state.direction, state.data.headers, template.headers)
-  return { ...state, template, issue, mapping, fromSaved: false, editing: false }
+  return derive({ ...state, template: { fileName, headers: result.headers }, issue })
 }
 
 // 파일 읽기가 끝나는 순서와 상관없이 마지막 상태를 보고 판정하려고 reducer 로 둔다
 export function screenReducer(state: ScreenState, action: ScreenAction): ScreenState {
   switch (action.type) {
-    case 'saved_loaded':
-      return action.saved === null ? state : { ...state, saved: action.saved, market: action.saved.market, courier: action.saved.courier }
-    // 저장본과 다른 마켓·택배사를 고르면 저장한 짝을 열 맞추기 패널로 펼친다(구현 문서 D4)
+    // 마지막으로 쓴 짝(목록 맨 앞)을 처음부터 고른다
+    case 'store_loaded':
+      return action.store.length === 0 ? state : derive(selectPair({ ...state, store: action.store }, { kind: 'pair', id: action.store[0].id }))
+    // 짝을 바꾸면 그 짝의 견본 머리글을 쓰므로 이번에 올린 견본을 비운다
+    case 'pair_selected': {
+      const issue = state.issue?.from === 'template' ? null : state.issue
+      return derive(selectPair({ ...state, template: null, issue }, action.selection))
+    }
     case 'market_changed':
-      return { ...state, market: action.market, fromSaved: false }
+      return { ...state, market: action.market }
     case 'courier_changed':
-      return { ...state, courier: action.courier, fromSaved: false }
+      return { ...state, courier: action.courier }
     case 'data_read':
       return afterDataRead(state, action.result)
     case 'template_read':
@@ -134,17 +150,33 @@ export function screenReducer(state: ScreenState, action: ScreenAction): ScreenS
       return { ...state, progress: { done: 0, total: action.total } }
     case 'convert_progress':
       return { ...state, progress: { done: action.done, total: action.total } }
+    // 방금 저장한 짝을 고른 상태로 바꿔 저장 알림 꼴로 다시 판정한다(구현 문서 판정 요약 5)
     case 'convert_finished':
-      return { ...state, saved: action.saved, progress: null }
+      if (action.store === null) return { ...state, progress: null }
+      return derive(selectPair({ ...state, store: action.store, progress: null }, { kind: 'pair', id: pairId(state.market, state.courier) }))
     case 'convert_failed':
       return { ...state, progress: null }
   }
 }
 
-/** 저장본에서 불러온 열 맞춤을 한 짝도 바꾸지 않았을 때만 saved 다(구현 문서 D5) */
+/** 짝의 저장 매핑에서 불러온 열 맞춤을 한 짝도 바꾸지 않았을 때만 saved 다(구현 문서 D5) */
 export function mappingSourceOf(state: ScreenState): MappingSource {
-  const { saved, mapping } = state
-  return state.fromSaved && saved !== null && mapping !== null && samePairs(mapping.pairs, saved.mapping.pairs) ? 'saved' : 'new'
+  const stored = storedFor(state)
+  const { mapping } = state
+  return state.fromSaved && stored !== null && mapping !== null && samePairs(mapping.pairs, stored.mapping.pairs) ? 'saved' : 'new'
+}
+
+export function showsPairSelect(state: ScreenState): boolean {
+  return state.store.length > 0
+}
+
+export function showsMarketCourier(state: ScreenState): boolean {
+  return state.selection.kind === 'new'
+}
+
+/** 고른 짝에 이 방향 저장 매핑이 있으면 짝이 견본 머리글을 정하므로 견본 칸을 숨긴다 */
+export function showsTemplateUpload(state: ScreenState): boolean {
+  return storedFor(state) === null
 }
 
 export function showsSavedNotice(state: ScreenState): boolean {
