@@ -1,5 +1,5 @@
 // UX-order-excel-courier-converter-02 송장을 마켓 양식으로 화면의 인수 시험.
-// TC 문장은 context/TASK-0d.md 2절(test-plan 2절) 원문이다.
+// TC 문장은 이전 증분 test-plan 2절 원문이다. 화면 Key 는 support/flows.ts 가 두 번째 증분 접두로 찾는다.
 import { describe, expect, test } from 'vitest'
 import { MARKET_TEMPLATE_HEADERS, marketTemplateFile, replyFile } from './support/excel'
 import { convertReplyNew, setupAcceptanceEnv } from './support/flows'
