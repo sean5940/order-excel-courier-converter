@@ -1,24 +1,13 @@
-// UX-order-excel-courier-converter-01 주문을 택배 양식으로 화면의 인수 시험.
-// TC 문장은 context/TASK-0d.md 2절(test-plan 2절) 원문이다.
-import { readFile } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
+// UX-order-excel-courier-converter-01 주문을 택배 양식으로 화면의 인수 시험(이전 증분).
+// TC 문장은 이전 증분 test-plan 2절 원문이다. 두 번째 증분이 화면 Key 를 새 접두로 바꿔 요소를 keyI2 로 찾는다(이번 test-plan 5절).
+// TC-order-excel-courier-converter-007 은 이번 계획 TC-order-excel-courier-converter-i2-002 4단계가 대체해 지웠다.
 import { describe, expect, test } from 'vitest'
 import type { Download, Page } from 'playwright'
 import { eventsNamed } from './support/browser'
-import {
-  COURIER_TEMPLATE_HEADERS,
-  ORDER_HEADERS,
-  courierTemplateFile,
-  makeText,
-  makeXlsx,
-  orderFile,
-  orderRows,
-  type FilePayload,
-} from './support/excel'
+import { COURIER_TEMPLATE_HEADERS, ORDER_HEADERS, courierTemplateFile, makeText, makeXlsx, orderFile, orderRows } from './support/excel'
 import { convertOrderNew, convertOrderSaved, setupAcceptanceEnv } from './support/flows'
 import {
   acceptConsent,
-  attemptUpload,
   chooseMapping,
   clickKey,
   expectDownloads,
@@ -32,7 +21,7 @@ import {
   expectVisible,
   eventsMatching,
   gotoPath,
-  key,
+  keyI2,
   progressObserverScript,
   progressSeen,
   readDownload,
@@ -44,14 +33,12 @@ import {
 
 const env = setupAcceptanceEnv()
 
-const ENCRYPTED_FIXTURE = fileURLToPath(new URL('./fixtures/encrypted-smartstore.xlsx', import.meta.url))
-
-/** 오류·암호 안내 상태에서 열 맞추기와 변환 버튼이 없고, 견본을 올려도 5초 동안 내려받기가 없다 */
+/** 오류 상태에서 열 맞추기와 변환 버튼이 없고, 견본을 올려도 5초 동안 내려받기가 없다 */
 async function expectNoConversion(page: Page, downloads: Download[]) {
-  await expectNotVisible(page, key('01', 'mapping_panel'))
-  await expectNotVisible(page, key('01', 'convert_button'))
+  await expectNotVisible(page, keyI2('01', 'mapping_panel'))
+  await expectNotVisible(page, keyI2('01', 'convert_button'))
   const before = downloads.length
-  await uploadTo(page, key('01', 'template_upload'), courierTemplateFile())
+  await uploadTo(page, keyI2('01', 'template_upload'), courierTemplateFile())
   await expectNoDownloadFor(downloads, before, 5_000)
 }
 
@@ -60,7 +47,7 @@ describe('UX-order-excel-courier-converter-01 주문을 택배 양식으로', ()
     'TC-order-excel-courier-converter-001 주문 엑셀이 택배사 양식으로 바뀌어 내려받아진다',
     async () => {
       const { context, recorder } = await env.harness()
-      await context.addInitScript(progressObserverScript(key('01', 'progress')))
+      await context.addInitScript(progressObserverScript(keyI2('01', 'progress')))
       const page = await context.newPage()
       await gotoPath(page, env.server().baseUrl, '/')
       await acceptConsent(page)
@@ -95,7 +82,7 @@ describe('UX-order-excel-courier-converter-01 주문을 택배 양식으로', ()
         'ep.mapping_source': 'new',
       })
 
-      await expectText(page, key('01', 'privacy_note'), '파일은 이 브라우저 안에서만 읽어요. 어디에도 보내지 않아요.')
+      await expectText(page, keyI2('01', 'privacy_note'), '파일은 이 브라우저 안에서만 읽어요. 어디에도 보내지 않아요.')
       await expectPageText(page, '송장 엑셀 변환기')
     },
     120_000,
@@ -119,51 +106,21 @@ describe('UX-order-excel-courier-converter-01 주문을 택배 양식으로', ()
       await acceptConsent(page, false)
       const second = makeXlsx('orders-TC003-second.xlsx', [ORDER_HEADERS, ...orderRows('TC303', 10)])
       const downloads = trackDownloads(page)
-      await uploadTo(page, key('01', 'order_upload'), second)
+      await uploadTo(page, keyI2('01', 'order_upload'), second)
 
-      await expectTextContains(page, key('01', 'saved_notice'), '저장해 둔 열 맞춤을 불러왔어요')
-      await expectNotVisible(page, key('01', 'mapping_panel'))
-      await expectEnabled(page, key('01', 'convert_button'))
-      expect(await selectedLabel(page, key('01', 'market_select')), '마켓 선택 값').toBe('스마트스토어')
-      expect(await selectedLabel(page, key('01', 'courier_select')), '택배사 선택 값').toBe('CJ대한통운')
+      await expectTextContains(page, keyI2('01', 'saved_notice'), '저장해 둔 열 맞춤을 불러왔어요')
+      await expectNotVisible(page, keyI2('01', 'mapping_panel'))
+      await expectEnabled(page, keyI2('01', 'convert_button'))
+      // 두 번째 증분: 저장한 짝이 있으면 마켓·택배사 선택 상자가 숨고 짝 선택 상자가 그 짝을 고른다(이번 test-plan 5절)
+      expect(await selectedLabel(page, keyI2('01', 'pair_select')), '저장한 짝 선택 값').toBe('스마트스토어와 CJ대한통운')
 
-      await clickKey(page, key('01', 'convert_button'))
+      await clickKey(page, keyI2('01', 'convert_button'))
       await expectDownloads(downloads, 1)
       const grid = await readDownload(downloads[0])
       expect(grid[0]?.map((cell) => cell.v), '첫 행은 견본 머리글 순서').toEqual(COURIER_TEMPLATE_HEADERS)
       expect(grid.slice(1), '데이터 행 수').toHaveLength(10)
 
       await expectEvent(recorder, 'convert_complete', { 'ep.mapping_source': 'saved' })
-    },
-    120_000,
-  )
-
-  test(
-    'TC-order-excel-courier-converter-007 암호 걸린 주문 엑셀에 풀어 저장하는 안내가 보인다',
-    async () => {
-      const { context } = await env.harness()
-      const page = await context.newPage()
-      await gotoPath(page, env.server().baseUrl, '/')
-      await acceptConsent(page, false)
-      const downloads = trackDownloads(page)
-      const encrypted: FilePayload = {
-        name: 'encrypted-smartstore.xlsx',
-        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        buffer: await readFile(ENCRYPTED_FIXTURE),
-      }
-
-      // 올리기 결과는 이 TC 의 관측값이 아니다. 관측은 아래 locked_guide·locked_title 단언이 한다(task V4)
-      await attemptUpload(page, key('01', 'order_upload'), encrypted)
-
-      const guide = key('01', 'locked_guide')
-      await expectVisible(page, guide)
-      await expectText(page, key('01', 'locked_title'), '암호가 걸린 파일이에요')
-      await expectTextContains(page, guide, '엑셀에서 파일을 열고 암호를 넣어요.')
-      await expectTextContains(page, guide, '암호 설정에서 암호를 지우고 .xlsx 형식으로 저장해요.')
-      await expectTextContains(page, guide, '새로 저장한 파일을 여기에 다시 올려요.')
-      await expectText(page, `${guide} ${key('01', 'reupload_button')}`, '파일 다시 올리기')
-
-      await expectNoConversion(page, downloads)
     },
     120_000,
   )
@@ -177,15 +134,15 @@ describe('UX-order-excel-courier-converter-01 주문을 택배 양식으로', ()
       await gotoPath(page, env.server().baseUrl, '/')
       await acceptConsent(page, false)
       const downloads = trackDownloads(page)
-      await uploadTo(page, key('01', 'order_upload'), makeText('orders.txt', '주문번호 수취인명\nORD-TC008-0001 수취인TC008가\n'))
-      await expectVisible(page, key('01', 'error_panel'))
-      await expectText(page, key('01', 'error_title'), '엑셀 파일이 아니에요')
-      await expectVisible(page, key('01', 'reupload_button'))
+      await uploadTo(page, keyI2('01', 'order_upload'), makeText('orders.txt', '주문번호 수취인명\nORD-TC008-0001 수취인TC008가\n'))
+      await expectVisible(page, keyI2('01', 'error_panel'))
+      await expectText(page, keyI2('01', 'error_title'), '엑셀 파일이 아니에요')
+      await expectVisible(page, keyI2('01', 'reupload_button'))
       await expectNoConversion(page, downloads)
 
       // 2. 머리글만 있고 주문 행이 0 인 파일
-      await uploadTo(page, key('01', 'reupload_button'), makeXlsx('orders-empty.xlsx', [ORDER_HEADERS]))
-      await expectText(page, key('01', 'error_title'), '주문 행이 없어요')
+      await uploadTo(page, keyI2('01', 'reupload_button'), makeXlsx('orders-empty.xlsx', [ORDER_HEADERS]))
+      await expectText(page, keyI2('01', 'error_title'), '주문 행이 없어요')
       await expectNoConversion(page, downloads)
 
       // 3. 새 컨텍스트에서 TC-001 과 같은 변환을 마친 뒤 수취인연락처 열을 뺀 파일
@@ -199,9 +156,9 @@ describe('UX-order-excel-courier-converter-01 주문을 택배 양식으로', ()
       const missingHeaders = ORDER_HEADERS.filter((header) => header !== '수취인연락처')
       const missingRows = orderRows('TC808', 5).map((row) => row.filter((_, index) => index !== 2))
       const missingDownloads = trackDownloads(second)
-      await uploadTo(second, key('01', 'order_upload'), makeXlsx('orders-missing.xlsx', [missingHeaders, ...missingRows]))
-      await expectText(second, key('01', 'error_title'), '필요한 열을 찾지 못했어요')
-      await expectTextContains(second, key('01', 'error_panel'), '수취인연락처')
+      await uploadTo(second, keyI2('01', 'order_upload'), makeXlsx('orders-missing.xlsx', [missingHeaders, ...missingRows]))
+      await expectText(second, keyI2('01', 'error_title'), '필요한 열을 찾지 못했어요')
+      await expectTextContains(second, keyI2('01', 'error_panel'), '수취인연락처')
       await expectNoConversion(second, missingDownloads)
     },
     120_000,
@@ -258,11 +215,11 @@ describe('UX-order-excel-courier-converter-01 주문을 택배 양식으로', ()
       const page4 = await context.newPage()
       await gotoPath(page4, env.server().baseUrl, '/')
       const downloads4 = trackDownloads(page4)
-      await uploadTo(page4, key('01', 'order_upload'), order)
-      await clickKey(page4, key('01', 'edit_mapping'))
+      await uploadTo(page4, keyI2('01', 'order_upload'), order)
+      await clickKey(page4, keyI2('01', 'edit_mapping'))
       // 이미 맞춘 열 하나(받는분주소 ← 배송지주소)를 다른 원본 열로 바꾼다
-      await chooseMapping(page4, key('01', 'mapping_panel'), '받는분주소', '상품명')
-      await clickKey(page4, key('01', 'convert_button'))
+      await chooseMapping(page4, keyI2('01', 'mapping_panel'), '받는분주소', '상품명')
+      await clickKey(page4, keyI2('01', 'convert_button'))
       await expectDownloads(downloads4, 1)
       await expectEvent(recorder, 'convert_complete', { 'ep.mapping_source': 'new' }, 2)
       await sleep(3_000)

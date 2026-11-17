@@ -10,11 +10,20 @@ import { eventsNamed, type CollectedEvent, type Recorder } from './browser'
 import type { FilePayload } from './excel'
 import { readWorkbook, type ReadCell } from './excel'
 
+/** 이전 증분 Key 접두. 이번 증분에도 /pricing(03)과 잠긴 기능 버튼 둘은 이 접두 그대로다(keys.md N절) */
 export const KEY_PREFIX = 'ux.order_excel_courier_converter'
 
-/** 화면 번호(01·02·03)와 요소 이름으로 셀렉터를 만든다 */
+/** 이번 증분 Key 접두. 변환 화면(01·02)과 저장한 열 맞춤 화면(03)이 쓴다(ADR-0002 2절 「UX Key」) */
+export const KEY_PREFIX_I2 = 'ux.order_excel_courier_converter_i2'
+
+/** 이전 증분 Key. 화면 번호(01·02·03)와 요소 이름으로 셀렉터를 만든다. 지금은 /pricing 과 잠긴 기능 버튼에만 쓴다 */
 export function key(screen: '01' | '02' | '03', element: string): string {
   return `[data-ux-key="${KEY_PREFIX}.${screen}.${element}"]`
+}
+
+/** 이번 증분 Key. 01 주문을 택배 양식으로, 02 송장을 마켓 양식으로, 03 저장한 열 맞춤 */
+export function keyI2(screen: '01' | '02' | '03', element: string): string {
+  return `[data-ux-key="${KEY_PREFIX_I2}.${screen}.${element}"]`
 }
 
 export const CONSENT_ACCEPT = '[data-sdlc-consent=accept]'
@@ -271,19 +280,20 @@ export async function selectedLabel(page: Page, selector: string): Promise<strin
   }
 }
 
+type MappingRow = {
+  index: number
+  kind: 'select' | 'combobox'
+  value: string | null
+  optionText: string | null
+  /** 지금 골라진 선택지 글자(select 면 고른 option, 아니면 선택 상자 글자) */
+  selectedText: string
+}
+
 /**
- * 열 맞추기 패널에서 대상 열 이름(target) 행의 선택 상자에 원본 열(source)을 고른다.
- * 행은 선택 상자 하나만 품은 가장 큰 조상이고, 그 안의 선택 상자 밖 글자 가운데 target 과 같은 것이 있어야 한다.
- * 행 감싸개가 없으면 target 글자 뒤의 첫 선택 상자를 쓴다.
- * 원본 열 option 은 글자가 source 와 같거나 「열 문자 + 공백 + source」 꼴이다.
+ * 패널 안에서 대상 열 이름 행의 선택 상자를 찾는다. 브라우저 안에서 도는 함수라 바깥 변수를 쓰지 않는다.
+ * 열 맞추기 패널(01·02 mapping_panel)과 관리 화면 고치기 패널(03.edit_panel)이 같은 꼴이다(test-plan 1절).
  */
-export async function chooseMapping(page: Page, panelSelector: string, target: string, source: string): Promise<void> {
-  await expectVisible(page, panelSelector)
-  const panel = page.locator(panelSelector).filter({ visible: true }).first()
-  let found: { index: number; kind: 'select' | 'combobox'; value: string | null; optionText: string | null } | null = null
-  try {
-    found = await panel.evaluate(
-      (root, args) => {
+function locateMappingRow(root: Element, args: { target: string; source: string }): MappingRow | null {
         const CONTROL = 'select, [role="combobox"]'
         const controls = Array.from(root.querySelectorAll(CONTROL))
         // 선택 상자(와 그 목록) 안 글자는 원본 열 이름이라 대상 열 이름 찾기에서 늘 뺀다
@@ -303,13 +313,25 @@ export async function chooseMapping(page: Page, panelSelector: string, target: s
           const t = text.replace(/\s+/g, ' ').trim()
           return t === args.source || t.endsWith(` ${args.source}`)
         }
-        const describe = (i: number) => {
+        const describe = (i: number): MappingRow => {
           const control = controls[i]
           if (control instanceof HTMLSelectElement) {
             const option = Array.from(control.options).find((o) => matchesSource(o.textContent ?? '') || o.value === args.source)
-            return { index: i, kind: 'select' as const, value: option ? option.value : null, optionText: option?.textContent ?? null }
+            return {
+              index: i,
+              kind: 'select' as const,
+              value: option ? option.value : null,
+              optionText: option?.textContent ?? null,
+              selectedText: (control.selectedOptions[0]?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+            }
           }
-          return { index: i, kind: 'combobox' as const, value: null, optionText: null }
+          return {
+            index: i,
+            kind: 'combobox' as const,
+            value: null,
+            optionText: null,
+            selectedText: ((control as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim(),
+          }
         }
         // 1차: 선택 상자 하나만 품은 가장 큰 조상을 행으로 보고 그 안에 대상 열 이름 글자가 있는지 본다
         for (let i = 0; i < controls.length; i += 1) {
@@ -326,9 +348,40 @@ export async function chooseMapping(page: Page, panelSelector: string, target: s
           if (next >= 0) return describe(next)
         }
         return null
-      },
-      { target, source },
-    )
+}
+
+/** 선택지 글자가 원본 열 이름과 같거나 「열 문자 + 공백 + 원본 열」 꼴인가 */
+export function isSourceText(text: string, source: string): boolean {
+  const t = text.replace(/\s+/g, ' ').trim()
+  return t === source || t.endsWith(` ${source}`)
+}
+
+/**
+ * 패널의 대상 열 행에 지금 골라진 선택지 글자. 행이 없으면 null 이다.
+ * 패널이 보이는지는 부르는 쪽이 먼저 단언한다.
+ */
+export async function selectedSourceOf(page: Page, panelSelector: string, target: string): Promise<string | null> {
+  try {
+    const panel = page.locator(panelSelector).filter({ visible: true }).first()
+    const found = await panel.evaluate(locateMappingRow, { target, source: '' })
+    return found ? found.selectedText : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 열 맞추기 패널에서 대상 열 이름(target) 행의 선택 상자에 원본 열(source)을 고른다.
+ * 행은 선택 상자 하나만 품은 가장 큰 조상이고, 그 안의 선택 상자 밖 글자 가운데 target 과 같은 것이 있어야 한다.
+ * 행 감싸개가 없으면 target 글자 뒤의 첫 선택 상자를 쓴다.
+ * 원본 열 option 은 글자가 source 와 같거나 「열 문자 + 공백 + source」 꼴이다.
+ */
+export async function chooseMapping(page: Page, panelSelector: string, target: string, source: string): Promise<void> {
+  await expectVisible(page, panelSelector)
+  const panel = page.locator(panelSelector).filter({ visible: true }).first()
+  let found: MappingRow | null = null
+  try {
+    found = await panel.evaluate(locateMappingRow, { target, source })
   } catch {
     found = null
   }
@@ -451,6 +504,179 @@ export async function gotoPath(page: Page, baseUrl: string, path: string): Promi
     error = String(e)
   }
   expect(error, `${path} 를 열 수 있어야 한다`).toBe('')
+}
+
+// --- 두 번째 증분 도우미 ---
+
+/** 기다려도 보이지 않게 된다(사라지기를 기다리는 단언). 이미 없으면 바로 끝난다 */
+export async function expectHidden(page: Page, selector: string, timeout = 15_000): Promise<void> {
+  const visible = await waitUntil(() => isVisible(page, selector), (v) => !v, timeout)
+  expect(visible, `${selector} 가 화면에서 사라져야 한다`).toBe(false)
+}
+
+/** 선택 상자의 선택지 글자 목록. 기본 select 가 아니면 눌러서 열린 option 역할 요소 글자를 읽는다 */
+export async function optionLabels(page: Page, selector: string): Promise<string[]> {
+  try {
+    const target = page.locator(selector).filter({ visible: true }).first()
+    if ((await page.locator(selector).count()) === 0) return []
+    const native = await target.evaluate((el) => {
+      const select = el instanceof HTMLSelectElement ? el : el.querySelector('select')
+      return select ? Array.from(select.options).map((o) => (o.textContent ?? '').replace(/\s+/g, ' ').trim()) : null
+    })
+    if (native) return native
+    await target.click({ timeout: 10_000 })
+    const options = page.getByRole('option')
+    const labels: string[] = []
+    for (let i = 0; i < (await options.count()); i += 1) labels.push(normalizeText(await options.nth(i).innerText()) ?? '')
+    await page.keyboard.press('Escape')
+    return labels
+  } catch {
+    return []
+  }
+}
+
+/** 선택 상자가 보이고 선택지에 기대 글자가 모두 있다 */
+export async function expectOptions(page: Page, selector: string, expected: string[], timeout = 15_000): Promise<void> {
+  await expectVisible(page, selector, timeout)
+  const labels = await waitUntil(
+    () => optionLabels(page, selector),
+    (v) => expected.every((label) => v.includes(label)),
+    timeout,
+  )
+  expect(labels, `${selector} 의 선택지`).toEqual(expect.arrayContaining(expected))
+}
+
+/** 보이는 요소 수 */
+export async function visibleCount(page: Page, selector: string): Promise<number> {
+  try {
+    const locator = page.locator(selector)
+    let visible = 0
+    for (let i = 0; i < (await locator.count()); i += 1) if (await locator.nth(i).isVisible()) visible += 1
+    return visible
+  } catch {
+    return 0
+  }
+}
+
+/** 보이는 요소가 기다린 뒤 정확히 count 개다 */
+export async function expectVisibleCount(page: Page, selector: string, count: number, timeout = 15_000): Promise<void> {
+  const actual = await waitUntil(() => visibleCount(page, selector), (v) => v === count, timeout)
+  expect(actual, `보이는 ${selector} 수`).toBe(count)
+}
+
+/** 줄 셀렉터 가운데 글자를 모두 품은 줄들(03.mapping_row 를 짝 이름과 방향 글자로 가린다, test-plan 1절) */
+export function rowsWithText(page: Page, rowSelector: string, texts: string[]) {
+  let rows = page.locator(rowSelector)
+  for (const text of texts) rows = rows.filter({ hasText: text })
+  return rows
+}
+
+/** 글자를 품은 줄 수 */
+export async function rowCount(page: Page, rowSelector: string, texts: string[]): Promise<number> {
+  try {
+    return await rowsWithText(page, rowSelector, texts).count()
+  } catch {
+    return 0
+  }
+}
+
+/** 글자를 품은 줄이 하나 이상 보인다 */
+export async function expectRow(page: Page, rowSelector: string, texts: string[], timeout = 15_000): Promise<void> {
+  const count = await waitUntil(() => rowCount(page, rowSelector, texts), (v) => v > 0, timeout)
+  expect(count, `${texts.join('·')} 글자가 든 ${rowSelector} 줄 수`).toBeGreaterThan(0)
+}
+
+/** 글자를 품은 줄 안의 Key 요소가 보인다 */
+export async function expectVisibleInRow(page: Page, rowSelector: string, texts: string[], childSelector: string, timeout = 15_000) {
+  const probe = async () => {
+    try {
+      const child = rowsWithText(page, rowSelector, texts).first().locator(childSelector)
+      return (await child.count()) > 0 && (await child.first().isVisible())
+    } catch {
+      return false
+    }
+  }
+  const visible = await waitUntil(probe, (v) => v, timeout)
+  expect(visible, `${texts.join('·')} 줄 안에 ${childSelector} 가 보여야 한다`).toBe(true)
+}
+
+/** 글자를 품은 줄 안의 Key 요소를 누른다 */
+export async function clickInRow(page: Page, rowSelector: string, texts: string[], childSelector: string): Promise<void> {
+  await expectRow(page, rowSelector, texts)
+  await expectVisibleInRow(page, rowSelector, texts, childSelector)
+  let error = ''
+  try {
+    await rowsWithText(page, rowSelector, texts).first().locator(childSelector).first().click({ timeout: 10_000 })
+  } catch (e) {
+    error = String(e)
+  }
+  expect(error, `${texts.join('·')} 줄의 ${childSelector} 를 누를 수 있어야 한다`).toBe('')
+}
+
+/**
+ * 이름과 매개변수가 맞는 수집 기록이 ms 동안 0건이다(test-plan 1절: 「0건」 은 동작 뒤 15초 동안 기록이 없는 것).
+ * before 는 그 동작 앞에서 센 수다. 동작 전 기록을 빼고 이 구간에 생긴 것만 센다.
+ */
+export async function expectNoNewEvent(
+  recorder: Recorder,
+  name: string,
+  params: Record<string, string> = {},
+  before = 0,
+  ms = 15_000,
+): Promise<void> {
+  await sleep(ms)
+  const found = eventsMatching(recorder, name, params)
+  expect(found.length - before, `${ms}ms 동안 새 ${name} ${JSON.stringify(params)} 수집 기록 수`).toBe(0)
+}
+
+/** 앞 이벤트가 뒤 이벤트보다 먼저 기록됐다(기록 순서, test-plan 1절) */
+export function expectRecordedBefore(recorder: Recorder, first: CollectedEvent | undefined, second: CollectedEvent | undefined, label: string) {
+  const a = first ? recorder.events.indexOf(first) : -1
+  const b = second ? recorder.events.indexOf(second) : -1
+  expect(a >= 0 && b > a, label).toBe(true)
+}
+
+/** 진행 표시가 DOM 에 나타날 때의 글자를 모두 window.__progressTexts 에 모으는 init script(TC-i2-001) */
+export function progressTextRecorderScript(selector: string): string {
+  return `(() => {
+    window.__progressTexts = [];
+    const check = () => {
+      document.querySelectorAll(${JSON.stringify(selector)}).forEach((el) => {
+        const text = (el.textContent || '').replace(/\\s+/g, ' ').trim();
+        if (text && window.__progressTexts[window.__progressTexts.length - 1] !== text) window.__progressTexts.push(text);
+      });
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(document, { childList: true, subtree: true, attributes: true, characterData: true });
+    document.addEventListener('DOMContentLoaded', check);
+  })();`
+}
+
+export async function progressTexts(page: Page): Promise<string[]> {
+  try {
+    return await page.evaluate(() => (window as unknown as { __progressTexts?: string[] }).__progressTexts ?? [])
+  } catch {
+    return []
+  }
+}
+
+/** localStorage·sessionStorage 의 모든 키와 값 */
+export async function readStorages(page: Page): Promise<{ local: Array<[string, string]>; session: Array<[string, string]> } | null> {
+  try {
+    return await page.evaluate(() => {
+      const dump = (storage: Storage) => {
+        const entries: Array<[string, string]> = []
+        for (let i = 0; i < storage.length; i += 1) {
+          const name = storage.key(i) ?? ''
+          entries.push([name, storage.getItem(name) ?? ''])
+        }
+        return entries
+      }
+      return { local: dump(window.localStorage), session: dump(window.sessionStorage) }
+    })
+  } catch {
+    return null
+  }
 }
 
 /** 주소의 경로(끝 / 는 뗀다)와 질의 */
