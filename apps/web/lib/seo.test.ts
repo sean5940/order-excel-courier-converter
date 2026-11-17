@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PAGE_COPY, SERVICE_NAME, pageMetadata, pageUrl, siteUrl } from './seo'
+import { PAGE_COPY, SERVICE_NAME, SITE_PATHS, pageMetadata, pageUrl, siteUrl } from './seo'
 import type { SeoPage } from './seo'
 
 const PAGES: SeoPage[] = ['home', 'reverse', 'pricing']
+const SEARCH_PHRASE = '스마트스토어 주문 엑셀 비밀번호'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -42,6 +43,26 @@ describe('pageMetadata', () => {
     for (const title of titles) expect(title).toContain(SERVICE_NAME)
     expect(new Set(titles).size).toBe(PAGES.length)
     expect(new Set(descriptions).size).toBe(PAGES.length)
+  })
+
+  it('홈 제목과 설명에 스마트스토어 주문 엑셀 비밀번호 검색어가 한 덩어리로 들어 있다', () => {
+    const { title, description } = pageMetadata('home')
+
+    expect(title).toContain(SEARCH_PHRASE)
+    expect(description).toContain(SEARCH_PHRASE)
+    expect(PAGE_COPY.home.title).toContain(SEARCH_PHRASE)
+    expect(PAGE_COPY.home.description).toContain(SEARCH_PHRASE)
+  })
+
+  it('역방향 변환과 출시 알림 페이지 제목·설명에는 그 검색어가 들어 있지 않다', () => {
+    for (const page of ['reverse', 'pricing'] as const) {
+      expect(PAGE_COPY[page].title).not.toContain(SEARCH_PHRASE)
+      expect(PAGE_COPY[page].description).not.toContain(SEARCH_PHRASE)
+    }
+  })
+
+  it('사이트맵 원천인 페이지 경로에 저장한 열 맞춤 화면이 들어 있지 않다', () => {
+    expect(Object.values(SITE_PATHS).filter((path) => path.includes('mappings'))).toEqual([])
   })
 
   it('Open Graph 주소와 canonical 이 그 페이지 주소다', () => {
