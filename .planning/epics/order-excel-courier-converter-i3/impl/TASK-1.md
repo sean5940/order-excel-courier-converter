@@ -187,6 +187,8 @@ batch 를 끝낸 워커가 여기에 옮겨 적는다. 채팅으로만 보고하
 - V1·V2: `npm run build:acceptance` 뒤 `npm run test:acceptance` 가 13개 파일 32건 모두 passed 다(TC-i3-001·008·009, TC-006·TC-i2-011·TC-i3-013 포함). 앞 확인의 red 6건은 이제 없다.
 - 주의: 인수 시험은 측정 ID 와 에뮬레이터 주소를 넣은 `build:acceptance` 산출물을 쓴다. 게이트의 `npm run build` 뒤 바로 돌리면 gtag 가 안 실려 이벤트 단언이 모두 0건으로 red 다(이번에 한 번 겪었다).
 
+- 결정 기록 (2026-11-18, 하네스): `apps/web/test/acceptance/i3-export.test.ts` 은 낡았거나 테스트 계획과 달라 이 task 구현 위에서 red 였다. 엔지니어 쓰기 범위 밖이라 이 PR 에서 바꾸지 않았고 QA 시험 수정 task TASK-3(PR #19)가 테스트 계획대로 고쳐 에픽 브랜치에 머지했다. 이 브랜치에 에픽 브랜치를 합쳤고 V 판정은 합친 코드에서 다시 돈 검증 결과를 따른다 <!-- test-fix: TASK-3 -->
+
 ## N. Notes
 
 - 화면 문구·상태는 brief 4.1~4.3, UXDR-0004 는 4.6, DESIGN.md 는 4.7 이다. 파일 꼴·꼴 검사·합치기·이벤트는 `context/TASK-1.md` 2절·3절(ADR-0003, analytics-spec 사본), TC 원문은 같은 파일 4절이다.
