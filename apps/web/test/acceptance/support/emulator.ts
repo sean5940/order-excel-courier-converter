@@ -1,5 +1,5 @@
 // Firestore 에뮬레이터 REST 읽기·비우기(TASK-0c 의 Firebase 설정: 127.0.0.1:8080, demo-order-excel-courier-converter).
-import type { BrowserContext } from 'playwright'
+import type { BrowserContext, Page } from 'playwright'
 
 export const EMULATOR_HOST = '127.0.0.1:8080'
 export const PROJECT_ID = 'demo-order-excel-courier-converter'
@@ -50,10 +50,26 @@ export async function isolateEmulatorProject(context: BrowserContext, projectId:
   )
 }
 
-/** 컬렉션 문서 목록. 읽지 못하면 null 이다 */
-export async function listDocuments(collection: string): Promise<FirestoreDocument[] | null> {
+/**
+ * 페이지가 에뮬레이터로 보내는 commit(POST) 요청을 ms 만큼 붙잡았다 놓는다.
+ * route.continue 가 아니라 route.fallback 으로 놓아야 isolateEmulatorProject 의 컨텍스트 경로가 이어서 프로젝트 이름을 바꾼다.
+ * 붙잡는 시간은 앱의 commit 제한(10초, ADR-0001)보다 짧게 준다.
+ */
+export async function holdCommits(page: Page, ms: number): Promise<void> {
+  await page.route(
+    (url) => url.host === EMULATOR_HOST && url.pathname.endsWith(':commit'),
+    async (route) => {
+      if (route.request().method() === 'POST') await new Promise((resolve) => setTimeout(resolve, ms))
+      await route.fallback().catch(() => undefined)
+    },
+  )
+}
+
+/** 컬렉션 문서 목록. 읽지 못하면 null 이다. projectId 를 주면 isolateEmulatorProject 로 옮긴 프로젝트를 읽는다 */
+export async function listDocuments(collection: string, projectId: string = PROJECT_ID): Promise<FirestoreDocument[] | null> {
   try {
-    const response = await fetch(`${DOCUMENTS}/${collection}`, { headers: { Authorization: 'Bearer owner' } })
+    const documents = DOCUMENTS.replace(`projects/${PROJECT_ID}/`, `projects/${projectId}/`)
+    const response = await fetch(`${documents}/${collection}`, { headers: { Authorization: 'Bearer owner' } })
     if (!response.ok) return null
     const json = (await response.json()) as { documents?: FirestoreDocument[] }
     return json.documents ?? []

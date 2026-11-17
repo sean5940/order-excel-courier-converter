@@ -34,6 +34,14 @@ export function keyI3(screen: '01' | '02' | '03', element: string): string {
   return `[data-ux-key="${KEY_PREFIX_I3}.${screen}.${element}"]`
 }
 
+/** 네 번째 증분 Key 접두. 견본 매핑 패널·이메일 폼이 쓴다(brief 4.1) */
+export const KEY_PREFIX_I4 = 'ux.order_excel_courier_converter_i4'
+
+/** 네 번째 증분 Key. 01 주문을 택배 양식으로 화면의 견본 매핑 패널 요소 */
+export function keyI4(screen: '01' | '02' | '03', element: string): string {
+  return `[data-ux-key="${KEY_PREFIX_I4}.${screen}.${element}"]`
+}
+
 export const CONSENT_ACCEPT = '[data-sdlc-consent=accept]'
 
 const POLL_MS = 200
