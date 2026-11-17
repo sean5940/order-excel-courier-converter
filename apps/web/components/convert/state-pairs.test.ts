@@ -4,6 +4,7 @@ import type { ColumnMapping } from '../../lib/excel/convert'
 import type { SavedPair } from '../../lib/mapping-store'
 import {
   initialState,
+  newPairNoteOf,
   screenReducer,
   showsMarketCourier,
   showsPairSelect,
@@ -105,6 +106,51 @@ describe('저장한 짝 고르기', () => {
       { type: 'pair_selected', selection: { kind: 'pair', id: 'smartstore:cj' } },
     )
     expect(state.template).toBeNull()
+  })
+})
+
+describe('새 짝 만들기로 연 열 맞추기 패널의 안내', () => {
+  const twoFiles: ScreenAction[] = [dataFile(ORDER), templateFile(COURIER_TEMPLATE)]
+  const newPair: ScreenAction = { type: 'pair_selected', selection: { kind: 'new' } }
+
+  it.each<{ name: string; actions: ScreenAction[]; note: 'new' | 'same' | null }>([
+    {
+      name: '저장한 짝이 있는 브라우저에서 저장하지 않은 마켓·택배사로 두 파일을 올리면 새 짝으로 저장된다는 안내가 보인다',
+      actions: [
+        { type: 'store_loaded', store: [SMARTSTORE_CJ] },
+        newPair,
+        { type: 'market_changed', market: 'coupang' },
+        { type: 'courier_changed', courier: 'hanjin' },
+        ...twoFiles,
+      ],
+      note: 'new',
+    },
+    {
+      name: '저장한 짝과 같은 마켓·택배사로 두 파일을 올리면 그 짝의 열 맞춤을 바꾼다는 안내가 보인다',
+      actions: [{ type: 'store_loaded', store: [SMARTSTORE_CJ] }, newPair, ...twoFiles],
+      note: 'same',
+    },
+    { name: '저장한 짝이 없는 첫 방문에서 두 파일을 올리면 안내가 없다', actions: twoFiles, note: null },
+  ])('$name', ({ actions, note }) => {
+    expect(newPairNoteOf(run(initialState('to_courier'), ...actions))).toBe(note)
+  })
+})
+
+describe('빠진 열 오류에서 열 맞춤 새로 정하기', () => {
+  // 저장한 열 맞춤의 「배송지주소」 대신 「휴대폰」·「주소」 가 있는 주문 파일
+  const MISSING = ['주문번호', '수취인명', '휴대폰', '주소']
+  const missingError: ScreenAction[] = [{ type: 'store_loaded', store: [SMARTSTORE_CJ] }, dataFile(MISSING)]
+
+  it('열 맞춤 새로 정하기를 누르면 짝에 저장한 견본 머리글과 올린 파일 머리글로 열 맞춤이 열린다', () => {
+    const state = run(initialState('to_courier'), ...missingError, { type: 'remap_started' })
+    expect(state.issue).toBeNull()
+    expect(state.mapping?.targetHeaders).toEqual(COURIER_TEMPLATE)
+    expect(state.mapping?.sourceHeaders).toEqual(MISSING)
+  })
+
+  it('열 맞춤 새로 정하기를 누르면 저장 알림이 아니라 열 맞추기 패널이 보인다', () => {
+    const state = run(initialState('to_courier'), ...missingError, { type: 'remap_started' })
+    expect(showsSavedNotice(state)).toBe(false)
   })
 })
 

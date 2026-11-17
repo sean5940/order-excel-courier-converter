@@ -11,6 +11,8 @@ export const COMMON_COPY = {
   marketLabel: '마켓',
   courierLabel: '택배사',
   mappingTitle: '열 맞추기',
+  newPairNote: '변환하면 이 짝의 열 맞춤이 새로 저장돼요. 저장한 다른 짝은 그대로 남아요.',
+  samePairNote: '이미 저장한 짝이에요. 변환하면 이 짝의 열 맞춤이 새것으로 바뀌어요.',
   // 표에 없는 자리라 구현 문서 D1 에서 정했다
   blankOption: '비워 두기',
   convertGuide: '변환이 끝나면 엑셀 파일이 바로 내려받아져요. 열 맞춤은 이 브라우저에 저장돼요.',
@@ -19,7 +21,16 @@ export const COMMON_COPY = {
   notExcelBody: '.xlsx 나 .xls 파일을 올려 주세요.',
   missingTitle: '필요한 열을 찾지 못했어요',
   missingBody: (columns: string[]) => `저장해 둔 열 맞춤의 「${columns.join(', ')}」 열이 이 파일에 없어요.`,
+  missingHint: '파일 머리글이 바뀌었다면 이 파일로 열 맞춤을 새로 정해 주세요.',
+  remap: '열 맞춤 새로 정하기',
   reupload: '파일 다시 올리기',
+  passwordTitle: '암호가 걸린 파일이에요',
+  passwordBody: '판매자센터에서 정한 파일 암호를 넣어 주세요. 암호는 파일을 여는 데만 쓰고 저장하지 않아요.',
+  passwordLabel: '파일 암호',
+  unlock: '파일 열기',
+  otherFile: '다른 파일 올리기',
+  opening: '파일을 여는 중',
+  wrongPassword: '암호가 맞지 않아요. 다시 넣어 주세요.',
   unsupportedTitle: '이 파일의 암호 방식은 여기서 열 수 없어요',
   unsupportedBody: '엑셀에서 암호를 풀어 다시 저장하면 바로 변환할 수 있어요.',
   lockedSteps: [
@@ -39,6 +50,8 @@ export type ScreenCopy = {
   dataUpload: { empty: string; filled: string }
   templateUpload: { empty: string; filled: string }
   emptyGuide: string
+  // 01 empty 상태에만 있는 암호 파일 안내
+  lockedGuide: string | null
   mappingGuide: string
   convertButton: string
   noRowsTitle: string
@@ -52,6 +65,7 @@ export const SCREEN_COPY: Record<Direction, ScreenCopy> = {
     dataUpload: { empty: '주문 엑셀 올리기', filled: '주문 엑셀 바꾸기' },
     templateUpload: { empty: '택배사 견본 올리기', filled: '택배사 견본 바꾸기' },
     emptyGuide: '택배사 견본은 택배사 시스템에 올리는 엑셀이에요. 머리글 행만 있어도 돼요.',
+    lockedGuide: '암호가 걸린 파일도 그대로 올리면 여기서 열 수 있어요.',
     mappingGuide: '택배사 양식의 열마다 주문 엑셀의 어느 열을 넣을지 골라 주세요.',
     convertButton: '택배사 양식으로 변환',
     noRowsTitle: '주문 행이 없어요',
@@ -63,6 +77,7 @@ export const SCREEN_COPY: Record<Direction, ScreenCopy> = {
     dataUpload: { empty: '송장 회신 파일 올리기', filled: '송장 회신 파일 바꾸기' },
     templateUpload: { empty: '마켓 견본 올리기', filled: '마켓 견본 바꾸기' },
     emptyGuide: '송장 회신 파일은 택배사가 송장번호를 붙여 돌려준 엑셀이에요. 마켓 견본은 판매자센터의 일괄 발송 양식이에요.',
+    lockedGuide: null,
     mappingGuide: '마켓 양식의 주문번호와 송장번호 열에 회신 파일의 어느 열을 넣을지 골라 주세요.',
     convertButton: '마켓 일괄 발송 양식으로 변환',
     noRowsTitle: '회신 행이 없어요',

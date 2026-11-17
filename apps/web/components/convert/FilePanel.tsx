@@ -36,6 +36,8 @@ export function FilePanel(props: {
   market: Market
   courier: Courier
   data: SheetData | null
+  // 암호가 걸려 아직 읽지 못한 원본 파일 이름
+  lockedFileName: string | null
   templateName: string | null
   busy: boolean
   onPair: (selection: PairSelection) => void
@@ -45,6 +47,7 @@ export function FilePanel(props: {
   onTemplate: (file: File) => void
 }): JSX.Element {
   const { copy, data, templateName, busy } = props
+  const dataName = data?.fileName ?? props.lockedFileName
   const id = useId()
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4 rounded-panel border border-hairline bg-surface p-4">
@@ -118,11 +121,11 @@ export function FilePanel(props: {
           </div>
         </div>
       )}
-      <FileSlot fileName={data?.fileName ?? null} detail={data ? COMMON_COPY.rowCount(data.rows.length) : null}>
+      <FileSlot fileName={dataName} detail={data ? COMMON_COPY.rowCount(data.rows.length) : null}>
         <UploadButton
           uxKey={uxKey(copy, copy.dataUploadKey)}
-          label={data ? copy.dataUpload.filled : copy.dataUpload.empty}
-          variant={data ? 'secondary' : 'primary'}
+          label={dataName !== null ? copy.dataUpload.filled : copy.dataUpload.empty}
+          variant={dataName !== null ? 'secondary' : 'primary'}
           disabled={busy}
           onFile={props.onData}
         />
@@ -138,9 +141,10 @@ export function FilePanel(props: {
           />
         </FileSlot>
       )}
-      {props.showsTemplateUpload && data === null && templateName === null && (
+      {props.showsTemplateUpload && dataName === null && templateName === null && (
         <p className="text-label text-ink-muted">{copy.emptyGuide}</p>
       )}
+      {copy.lockedGuide !== null && dataName === null && <p className="text-label text-ink-muted">{copy.lockedGuide}</p>}
     </section>
   )
 }

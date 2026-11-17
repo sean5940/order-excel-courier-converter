@@ -1,4 +1,5 @@
 import type { MappingSource } from '../../lib/analytics'
+import type { EncryptionKind } from '../../lib/excel/decrypt'
 import { COURIERS, MARKETS, type Courier, type Direction, type Market } from '../../lib/catalog'
 import { marketVisibleTargets, suggestMapping, type ColumnMapping, type MappingPair } from '../../lib/excel/convert'
 import type { ReadResult, SheetData, parseTemplateFile } from '../../lib/excel/read'
@@ -12,6 +13,9 @@ export type TemplateResult = ReturnType<typeof parseTemplateFile>
 
 // 「저장한 짝」 선택 상자에서 고른 값. 맨 끝 「새 짝 만들기」 가 new 다
 export type PairSelection = { kind: 'pair'; id: string } | { kind: 'new' }
+
+// 암호 패널 상태. opening 은 「파일 열기」 뒤 푸는 중, wrong 은 틀린 암호를 넣은 뒤다. 암호 자체는 상태에 두지 않는다
+export type LockedFile = { fileName: string; kind: EncryptionKind; status: 'idle' | 'opening' | 'wrong' }
 
 export type ScreenState = {
   direction: Direction
@@ -29,6 +33,8 @@ export type ScreenState = {
   // 「열 맞춤 고치기」 를 눌러 저장 알림 대신 열 맞추기 패널을 보이는가
   editing: boolean
   issue: Issue | null
+  // 암호가 걸린 원본 파일을 골랐을 때만 있다. 파일 이름은 파일 칸에 남긴다
+  locked: LockedFile | null
   // 변환 중일 때만 있다
   progress: { done: number; total: number } | null
 }
@@ -39,9 +45,16 @@ export type ScreenAction =
   | { type: 'market_changed'; market: Market }
   | { type: 'courier_changed'; courier: Courier }
   | { type: 'data_read'; result: ReadResult }
+  // 고른 원본 파일에 암호가 걸려 있다(파일을 읽기 전에 판별한다)
+  | { type: 'file_locked'; fileName: string; kind: EncryptionKind }
+  | { type: 'unlock_started' }
+  // 맞는 암호로 풀리면 풀린 파일을 data_read 로 넘긴다
+  | { type: 'unlock_failed'; reason: 'wrong_password' | 'unsupported' }
   | { type: 'template_read'; fileName: string; result: TemplateResult }
   | { type: 'pair_changed'; index: number; source: string | null }
   | { type: 'edit_opened' }
+  // 빠진 열 오류에서 「열 맞춤 새로 정하기」 를 눌렀다
+  | { type: 'remap_started' }
   | { type: 'convert_started'; total: number }
   | { type: 'convert_progress'; done: number; total: number }
   // 저장이 막혔으면 store 가 null 이다
@@ -62,6 +75,7 @@ export function initialState(direction: Direction): ScreenState {
     fromSaved: false,
     editing: false,
     issue: null,
+    locked: null,
     progress: null,
   }
 }
@@ -95,8 +109,9 @@ function derive(state: ScreenState): ScreenState {
   }
   if (state.data === null) return { ...base, mapping: null, fromSaved: false }
   const match = matchStored(stored, state.data.headers)
+  // 「열 맞춤 새로 정하기」 가 이 파일 머리글을 다시 쓰므로 파일은 비우지 않는다
   if (match.kind === 'missing') {
-    return { ...base, data: null, mapping: null, fromSaved: false, issue: { kind: 'missing_columns', from: 'data', columns: match.columns } }
+    return { ...base, mapping: null, fromSaved: false, issue: { kind: 'missing_columns', from: 'data', columns: match.columns } }
   }
   return { ...base, mapping: match.kind === 'applied' ? match.mapping : null, fromSaved: match.kind === 'applied' }
 }
@@ -108,10 +123,25 @@ function selectPair(state: ScreenState, selection: PairSelection): ScreenState {
 
 function afterDataRead(state: ScreenState, result: ReadResult): ScreenState {
   if (!result.ok) {
-    return { ...state, data: null, mapping: null, fromSaved: false, editing: false, issue: { kind: result.error.kind, from: 'data' } }
+    return { ...state, data: null, mapping: null, fromSaved: false, editing: false, locked: null, issue: { kind: result.error.kind, from: 'data' } }
   }
   const issue = state.issue?.from === 'data' ? null : state.issue
-  return derive({ ...state, data: result.sheet, issue })
+  return derive({ ...state, data: result.sheet, issue, locked: null })
+}
+
+// 열 맞추기·변환은 파일이 열릴 때까지 숨긴다. Agile 은 암호 패널을, 풀 수 없는 방식은 바로 안내 패널을 보인다
+function afterFileLocked(state: ScreenState, fileName: string, kind: EncryptionKind): ScreenState {
+  const templateIssue = state.issue?.from === 'template' ? state.issue : null
+  const issue: Issue | null = kind === 'unsupported' ? { kind: 'encrypted_unsupported', from: 'data' } : templateIssue
+  const locked: LockedFile = { fileName, kind, status: 'idle' }
+  return { ...state, data: null, mapping: null, fromSaved: false, editing: false, issue, locked }
+}
+
+function afterUnlockFailed(state: ScreenState, reason: 'wrong_password' | 'unsupported'): ScreenState {
+  if (state.locked === null) return state
+  if (reason === 'wrong_password') return { ...state, locked: { ...state.locked, status: 'wrong' } }
+  // 암호를 넣은 뒤에야 풀 수 없는 방식임을 알았다
+  return { ...state, issue: { kind: 'encrypted_unsupported', from: 'data' }, locked: { ...state.locked, kind: 'unsupported', status: 'idle' } }
 }
 
 function afterTemplateRead(state: ScreenState, fileName: string, result: TemplateResult): ScreenState {
@@ -137,6 +167,12 @@ export function screenReducer(state: ScreenState, action: ScreenAction): ScreenS
       return { ...state, courier: action.courier }
     case 'data_read':
       return afterDataRead(state, action.result)
+    case 'file_locked':
+      return afterFileLocked(state, action.fileName, action.kind)
+    case 'unlock_started':
+      return state.locked === null ? state : { ...state, locked: { ...state.locked, status: 'opening' } }
+    case 'unlock_failed':
+      return afterUnlockFailed(state, action.reason)
     case 'template_read':
       return afterTemplateRead(state, action.fileName, action.result)
     case 'pair_changed': {
@@ -146,6 +182,13 @@ export function screenReducer(state: ScreenState, action: ScreenAction): ScreenS
     }
     case 'edit_opened':
       return { ...state, editing: true }
+    // 짝 선택은 그대로 두고 그 짝에 저장한 견본 머리글과 올린 파일 머리글로 열 맞춤을 새로 추천한다(ADR-0002 2절)
+    case 'remap_started': {
+      const stored = storedFor(state)
+      if (stored === null || state.data === null) return state
+      const mapping = suggestFor(state.direction, state.data.headers, stored.mapping.targetHeaders)
+      return { ...state, mapping, fromSaved: false, editing: false, issue: null }
+    }
     case 'convert_started':
       return { ...state, progress: { done: 0, total: action.total } }
     case 'convert_progress':
@@ -181,6 +224,17 @@ export function showsTemplateUpload(state: ScreenState): boolean {
 
 export function showsSavedNotice(state: ScreenState): boolean {
   return state.fromSaved && !state.editing
+}
+
+/**
+ * 짝을 이미 저장한 브라우저에서 「새 짝 만들기」 로 열 맞추기 패널을 열었을 때 패널 안 안내.
+ * 고른 마켓·택배사가 저장한 짝이면 same(그 짝을 바꾼다), 아니면 new(짝이 하나 더 저장된다). 첫 방문은 안내가 없다
+ */
+export function newPairNoteOf(state: ScreenState): 'new' | 'same' | null {
+  if (state.store.length === 0 || state.selection.kind !== 'new') return null
+  if (state.issue !== null || state.data === null || state.mapping === null) return null
+  const id = pairId(state.market, state.courier)
+  return state.store.some((pair) => pair.id === id) ? 'same' : 'new'
 }
 
 /** 0 부터 센 열 순서를 엑셀 열 문자(A·B·…·Z·AA)로 바꾼다 */
