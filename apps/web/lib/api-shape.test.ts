@@ -7,6 +7,10 @@ import type * as Decrypt from './excel/decrypt'
 import type * as Convert from './excel/convert'
 import type * as Download from './download'
 import type * as MappingStore from './mapping-store'
+import type * as MappingFile from './mapping-file'
+import type * as Persist from './persist'
+import type * as Site from './site'
+import type * as Og from './og'
 import type * as Analytics from './analytics'
 import type * as Consent from './consent'
 import type * as Preregister from './preregister'
@@ -16,6 +20,8 @@ import type * as LockedFeaturesModule from '../components/LockedFeatures'
 import type * as PricingScreenModule from '../components/PricingScreen'
 import type * as PasswordPanelModule from '../components/PasswordPanel'
 import type * as MappingsScreenModule from '../components/MappingsScreen'
+import type * as ExportOfferModule from '../components/ExportOffer'
+import type * as MappingTransferModule from '../components/MappingTransfer'
 import type * as MappingsRoute from '../app/mappings/page'
 import type * as ConsentBannerModule from '../components/ConsentBanner'
 import type * as SitemapRoute from '../app/sitemap'
@@ -58,7 +64,15 @@ type StoredMatch =
   | { kind: 'none' }
   | { kind: 'applied'; mapping: ColumnMapping }
   | { kind: 'missing'; columns: string[] }
+type MappingFilePair = { market: Market; courier: Courier; mappings: Partial<Record<Direction, ColumnMapping>> }
+type MappingFileV1 = { format: 'oecc-column-mappings'; version: 1; pairs: MappingFilePair[] }
+type ParseMappingFileResult = { ok: true; file: MappingFileV1 } | { ok: false; reason: 'invalid' }
+type ExportResult = { ok: true; pairCount: number } | { ok: false; reason: 'storage_unavailable' | 'empty' }
+type ImportSummary = { pairCount: number; added: number; replaced: number }
+type PersistOutcome = 'already' | 'granted' | 'denied' | 'unsupported' | 'skipped'
 type MappingSource = 'saved' | 'new'
+type ExportPlace = 'result' | 'mappings'
+type ImportResult = 'ok' | 'invalid'
 type AnalyticsEvent =
   | { name: 'upload_view'; params: { direction: Direction } }
   | { name: 'convert_complete'; params: { direction: Direction; market: Market; courier: Courier; row_count: number; mapping_source: MappingSource } }
@@ -71,6 +85,11 @@ type AnalyticsEvent =
   | { name: 'locked_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
   | { name: 'pair_add'; params: { market: Market; courier: Courier } }
   | { name: 'multi_market_preregister'; params: { feature: 'multi_market' } }
+  | { name: 'mapping_export_offer'; params: { place: ExportPlace; pair_count: number } }
+  | { name: 'mapping_export'; params: { pair_count: number } }
+  | { name: 'mapping_import'; params: { result: ImportResult; pair_count: number } }
+  | { name: 'mapping_import_ok'; params: { pair_count: number } }
+  | { name: 'import_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
 type ConsentState = 'unknown' | 'granted' | 'denied'
 type PreregisterResult = { ok: true } | { ok: false; reason: 'invalid_email' | 'network' }
 
@@ -156,15 +175,52 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<typeof MappingStore.LOCKED_DAY_KEY>().toEqualTypeOf<'oecc.locked_day.v1'>()
     expectTypeOf<typeof MappingStore.recordLocked>().toEqualTypeOf<(now: Date, storage?: Storage) => void>()
     expectTypeOf<typeof MappingStore.isLockedDay>().toEqualTypeOf<(now: Date, storage?: Storage) => boolean>()
+    expectTypeOf<typeof MappingStore.savedPairCount>().toEqualTypeOf<(store: MappingStoreV2) => number>()
+    expectTypeOf<MappingStore.ImportSummary>().toEqualTypeOf<ImportSummary>()
+    expectTypeOf<typeof MappingStore.importPairs>().toEqualTypeOf<
+      (file: MappingFileV1, now: Date, storage?: Storage)
+        => { ok: true; store: MappingStoreV2; summary: ImportSummary } | StoreFailure
+    >()
+    expectTypeOf<typeof MappingStore.IMPORT_DAY_KEY>().toEqualTypeOf<'oecc.import_day.v1'>()
+    expectTypeOf<typeof MappingStore.recordImport>().toEqualTypeOf<(now: Date, storage?: Storage) => void>()
+    expectTypeOf<typeof MappingStore.isImportDay>().toEqualTypeOf<(now: Date, storage?: Storage) => boolean>()
+
+    // mapping-file
+    expectTypeOf<typeof MappingFile.MAPPING_FILE_FORMAT>().toEqualTypeOf<'oecc-column-mappings'>()
+    expectTypeOf<typeof MappingFile.MAPPING_FILE_VERSION>().toEqualTypeOf<1>()
+    expectTypeOf<typeof MappingFile.MAPPING_FILE_MAX_BYTES>().toEqualTypeOf<1048576>()
+    expectTypeOf<MappingFile.MappingFilePair>().toEqualTypeOf<MappingFilePair>()
+    expectTypeOf<MappingFile.MappingFileV1>().toEqualTypeOf<MappingFileV1>()
+    expectTypeOf<typeof MappingFile.buildMappingFile>().toEqualTypeOf<(store: MappingStoreV2) => MappingFileV1>()
+    expectTypeOf<typeof MappingFile.serializeMappingFile>().toEqualTypeOf<(file: MappingFileV1) => Uint8Array>()
+    expectTypeOf<typeof MappingFile.mappingFileName>().toEqualTypeOf<(now: Date) => string>()
+    expectTypeOf<MappingFile.ParseMappingFileResult>().toEqualTypeOf<ParseMappingFileResult>()
+    expectTypeOf<typeof MappingFile.parseMappingFile>().toEqualTypeOf<(bytes: ArrayBuffer) => ParseMappingFileResult>()
+    expectTypeOf<typeof MappingFile.readMappingFile>().toEqualTypeOf<(file: File) => Promise<ParseMappingFileResult>>()
+    expectTypeOf<MappingFile.ExportResult>().toEqualTypeOf<ExportResult>()
+    expectTypeOf<typeof MappingFile.exportAllMappings>().toEqualTypeOf<(now: Date, storage?: Storage) => ExportResult>()
+
+    // persist
+    expectTypeOf<Persist.PersistOutcome>().toEqualTypeOf<PersistOutcome>()
+    expectTypeOf<typeof Persist.requestPersistenceOnce>().toEqualTypeOf<(manager?: StorageManager) => Promise<PersistOutcome>>()
+    expectTypeOf<typeof Persist.resetPersistenceOnceForTest>().toEqualTypeOf<() => void>()
 
     // analytics
     expectTypeOf<typeof Analytics.ALLOWED_PARAM_KEYS>().toEqualTypeOf<
-      readonly ['direction', 'market', 'courier', 'row_count', 'mapping_source', 'feature']
+      readonly ['direction', 'market', 'courier', 'row_count', 'mapping_source', 'feature', 'place', 'pair_count', 'result']
     >()
     expectTypeOf<Analytics.MappingSource>().toEqualTypeOf<MappingSource>()
+    expectTypeOf<Analytics.ExportPlace>().toEqualTypeOf<ExportPlace>()
+    expectTypeOf<Analytics.ImportResult>().toEqualTypeOf<ImportResult>()
     expectTypeOf<Analytics.AnalyticsEvent>().toEqualTypeOf<AnalyticsEvent>()
     expectTypeOf<typeof Analytics.sanitizeParams>().toEqualTypeOf<(params: Record<string, unknown>) => Record<string, string | number>>()
     expectTypeOf<typeof Analytics.track>().toEqualTypeOf<(event: AnalyticsEvent) => void>()
+
+    // site·og
+    expectTypeOf<typeof Site.siteUrl>().toEqualTypeOf<() => string>()
+    expectTypeOf<typeof Og.OG_IMAGE>().toEqualTypeOf<
+      { readonly url: '/og-image.png'; readonly width: 1200; readonly height: 630; readonly alt: '송장 엑셀 변환기'; readonly type: 'image/png' }
+    >()
 
     // consent
     expectTypeOf<Consent.ConsentState>().toEqualTypeOf<ConsentState>()
@@ -200,6 +256,12 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<ReturnType<typeof PasswordPanelModule.PasswordPanel>>().toEqualTypeOf<JSX.Element>()
     expectTypeOf<Parameters<typeof MappingsScreenModule.MappingsScreen>>().toEqualTypeOf<[]>()
     expectTypeOf<ReturnType<typeof MappingsScreenModule.MappingsScreen>>().toEqualTypeOf<JSX.Element>()
+    expectTypeOf<Parameters<typeof ExportOfferModule.ExportOffer>>().toEqualTypeOf<[props: { direction: Direction; pairCount: number }]>()
+    expectTypeOf<ReturnType<typeof ExportOfferModule.ExportOffer>>().toEqualTypeOf<JSX.Element>()
+    expectTypeOf<Parameters<typeof MappingTransferModule.MappingTransfer>>().toEqualTypeOf<
+      [props: { pairCount: number; onImported: (store: MappingStoreV2) => void }]
+    >()
+    expectTypeOf<ReturnType<typeof MappingTransferModule.MappingTransfer>>().toEqualTypeOf<JSX.Element>()
     expectTypeOf<typeof MappingsRoute.default>().toEqualTypeOf<() => JSX.Element>()
     expectTypeOf<Parameters<typeof ConsentBannerModule.ConsentBanner>>().toEqualTypeOf<[]>()
     expectTypeOf<ReturnType<typeof ConsentBannerModule.ConsentBanner>>().toEqualTypeOf<JSX.Element | null>()
