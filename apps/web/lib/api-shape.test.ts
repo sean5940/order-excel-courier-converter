@@ -15,12 +15,14 @@ import type * as Analytics from './analytics'
 import type * as Consent from './consent'
 import type * as Preregister from './preregister'
 import type * as Pricing from './pricing'
+import type * as Preset from './preset'
 import type * as ConvertScreenModule from '../components/ConvertScreen'
 import type * as LockedFeaturesModule from '../components/LockedFeatures'
 import type * as PricingScreenModule from '../components/PricingScreen'
 import type * as PasswordPanelModule from '../components/PasswordPanel'
 import type * as MappingsScreenModule from '../components/MappingsScreen'
 import type * as ExportOfferModule from '../components/ExportOffer'
+import type * as PresetOfferModule from '../components/PresetOffer'
 import type * as MappingTransferModule from '../components/MappingTransfer'
 import type * as MappingsRoute from '../app/mappings/page'
 import type * as ConsentBannerModule from '../components/ConsentBanner'
@@ -97,6 +99,7 @@ type AnalyticsEvent =
   | { name: 'offer_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
 type ConsentState = 'unknown' | 'granted' | 'denied'
 type PreregisterResult = { ok: true } | { ok: false; reason: 'invalid_email' | 'network' }
+type PresetOfferStatus = 'idle' | 'form' | 'sending' | 'invalid' | 'failed' | 'done'
 
 describe('공개 API 시그니처', () => {
   it('lib·components·SEO 라우트의 export 이름과 타입이 ADR-0001 6절 사본과 같다', () => {
@@ -142,6 +145,7 @@ describe('공개 API 시그니처', () => {
     >()
     expectTypeOf<typeof Convert.writeWorkbook>().toEqualTypeOf<(aoa: string[][]) => Uint8Array>()
     expectTypeOf<typeof Convert.resultFileName>().toEqualTypeOf<(direction: Direction, now: Date) => string>()
+    expectTypeOf<typeof Convert.EMPTY_SOURCE_LABEL>().toEqualTypeOf<'비워 두기'>()
 
     // download
     expectTypeOf<typeof Download.downloadBytes>().toEqualTypeOf<(bytes: Uint8Array, fileName: string) => void>()
@@ -247,6 +251,15 @@ describe('공개 API 시그니처', () => {
     >()
     expectTypeOf<typeof Preregister.newDocId>().toEqualTypeOf<() => string>()
 
+    // preset
+    expectTypeOf<typeof Preset.needsPresetOffer>().toEqualTypeOf<
+      (store: MappingStoreV2 | null, market: Market, courier: Courier) => boolean
+    >()
+    expectTypeOf<typeof Preset.presetButtonLabel>().toEqualTypeOf<(market: Market, courier: Courier) => string>()
+    expectTypeOf<typeof Preset.OFFER_DAY_KEY>().toEqualTypeOf<'oecc.offer_day.v1'>()
+    expectTypeOf<typeof Preset.recordOffer>().toEqualTypeOf<(now: Date, storage?: Storage) => void>()
+    expectTypeOf<typeof Preset.isOfferDay>().toEqualTypeOf<(now: Date, storage?: Storage) => boolean>()
+
     // pricing
     expectTypeOf<typeof Pricing.MONTHLY_PRICE_KRW>().toEqualTypeOf<9900>()
     expectTypeOf<typeof Pricing.featureFromQuery>().toEqualTypeOf<(value: string | null) => Feature>()
@@ -266,6 +279,11 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<ReturnType<typeof MappingsScreenModule.MappingsScreen>>().toEqualTypeOf<JSX.Element>()
     expectTypeOf<Parameters<typeof ExportOfferModule.ExportOffer>>().toEqualTypeOf<[props: { direction: Direction; pairCount: number }]>()
     expectTypeOf<ReturnType<typeof ExportOfferModule.ExportOffer>>().toEqualTypeOf<JSX.Element>()
+    expectTypeOf<PresetOfferModule.PresetOfferStatus>().toEqualTypeOf<PresetOfferStatus>()
+    expectTypeOf<Parameters<typeof PresetOfferModule.PresetOffer>>().toEqualTypeOf<
+      [props: { market: Market; courier: Courier; onShown: (market: Market, courier: Courier) => void }]
+    >()
+    expectTypeOf<ReturnType<typeof PresetOfferModule.PresetOffer>>().toEqualTypeOf<JSX.Element>()
     expectTypeOf<Parameters<typeof MappingTransferModule.MappingTransfer>>().toEqualTypeOf<
       [props: { pairCount: number; onImported: (store: MappingStoreV2) => void }]
     >()
