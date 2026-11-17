@@ -157,7 +157,7 @@ batch 를 끝낸 워커가 여기에 옮겨 적는다. 채팅으로만 보고하
 | batch | V 대조 | graphify | revert-to-red | 테스트 |
 |---|---|---|---|---|
 | 1 | V3 일부(`requestPersistenceOnce` 다섯 결과) 충족 · unit apps/web/lib/persist.test.ts(래퍼 `--only` green, 전체 래퍼 green). V4 `persist.ts` Grep 0줄 충족 · static | skip: 시그니처 불변(스텁 본문만 채움), 그래프 MCP 도 연결 실패 | 판별자 `if (requested) return 'skipped'` 줄을 지우면 「두 번째 부름은 skipped…」 가 red(expected 'granted' to be 'skipped'), 되돌리면 green | - 테스트: apps/web/lib/persist.test.ts ← V3 — 케이스 8개 / 경계값 0·단위 변환 0·판정 순서 8·null 빈값 0·화면 동작 0<br>- 테스트 이름: 제목 8개 대조, 걸린 것 없음<br>- 케이스 판단: 시나리오 8개 = 케이스 8개, 모두 V·결함 종류 대응<br>- 주석 문체: 직역·의인화·자리 0건 |
-| 2 | | | | |
+| 2 | V3 일부(`updatePairMapping` 시각 유지, `isImportDay` 날짜 경계) 충족 · unit apps/web/lib/mapping-store.test.ts(래퍼 `--only` green, 전체 래퍼 green) | skip: 공용 심볼의 시그니처·이름 불변(동작과 스텁 본문만 바뀜), 그래프 MCP 도 연결 실패 | `updatePairMapping` 의 `savedAt: stored.savedAt` 를 `new Date().toISOString()` 으로 되돌리면 「열 맞춤을 고쳐도…시각은 그대로다」 red, `isImportDay` 의 `seoulDateString(now)` 를 `now.toISOString().slice(0, 10)` 으로 바꾸면 「들여온 날 다음 날 서울 자정이 되면 false 이다」 red, 둘 다 원복 후 green | - 테스트: apps/web/lib/mapping-store.test.ts ← V3 — 케이스 6개 / 경계값 2·단위 변환 1·판정 순서 0·null 빈값 2·화면 동작 0 (합계 5, 나머지 1개는 결함 종류 다섯 밖: `updatePairMapping` 시각 유지, V3 가 시험 항목으로 지목한 ADR-0002 2절 문장 회귀)<br>- 테스트 이름: 제목 6개 대조, 걸린 것 없음<br>- 케이스 판단: 시나리오 6개 = 케이스 6개, 5개는 V·결함 종류 대응, 1개(시각 유지)는 V3 가 명시해 남김<br>- 주석 문체: 직역·의인화·자리 0건 |
 | 3 | | | | |
 | 4 | | | | |
 | 5 | | | | |

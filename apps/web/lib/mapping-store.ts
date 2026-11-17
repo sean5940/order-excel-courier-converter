@@ -208,10 +208,10 @@ export function updatePairMapping(id: string, direction: Direction, pairs: Mappi
   if (!loaded.ok) return loaded
   const stored = getStoredMapping(loaded.store, id, direction)
   if (stored === null) return { ok: false, reason: 'not_found' }
-  // 저장된 원본 열 밖의 source 는 그 줄만 비운다. 시그니처에 now 가 없어 저장 시각은 지금 시각이다
+  // 저장된 원본 열 밖의 source 는 그 줄만 비운다. 열 짝만 바꾸고 저장 시각은 그대로 둬 목록 순서가 안 바뀐다
   const fixed = pairs.map((pair): MappingPair =>
     (pair.source !== null && !stored.mapping.sourceHeaders.includes(pair.source) ? { ...pair, source: null } : pair))
-  const updated: StoredMapping = { mapping: { ...stored.mapping, pairs: fixed }, savedAt: new Date().toISOString() }
+  const updated: StoredMapping = { mapping: { ...stored.mapping, pairs: fixed }, savedAt: stored.savedAt }
   const store: MappingStoreV2 = {
     version: 2,
     pairs: loaded.store.pairs.map((pair) => (pair.id === id ? { ...pair, mappings: { ...pair.mappings, [direction]: updated } } : pair)),
@@ -266,12 +266,27 @@ export function isLockedDay(now: Date, storage?: Storage): boolean {
   }
 }
 
-export function savedPairCount(_store: MappingStoreV2): number { return 0 }
+export function savedPairCount(store: MappingStoreV2): number {
+  return listPairs(store).length
+}
 export type ImportSummary = { pairCount: number; added: number; replaced: number }
 export function importPairs(_file: MappingFileV1, _now: Date,
   _storage?: Storage): { ok: true; store: MappingStoreV2; summary: ImportSummary } | StoreFailure {
   return { ok: false, reason: 'storage_unavailable' }
 }
 export const IMPORT_DAY_KEY = 'oecc.import_day.v1'
-export function recordImport(_now: Date, _storage?: Storage): void {}
-export function isImportDay(_now: Date, _storage?: Storage): boolean { return false }
+export function recordImport(now: Date, storage?: Storage): void {   // 열 맞춤 파일을 들여온 날(Asia/Seoul 날짜)만 적는다
+  try {
+    (storage ?? defaultStorage())?.setItem(IMPORT_DAY_KEY, seoulDateString(now))
+  } catch {
+    // 저장이 막혀도 들여오기 결과는 화면에 나온다
+  }
+}
+
+export function isImportDay(now: Date, storage?: Storage): boolean {
+  try {
+    return (storage ?? defaultStorage())?.getItem(IMPORT_DAY_KEY) === seoulDateString(now)
+  } catch {
+    return false
+  }
+}

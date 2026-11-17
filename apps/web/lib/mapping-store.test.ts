@@ -3,6 +3,8 @@ import type { ColumnMapping } from './excel/convert'
 import {
   deletePairMapping,
   FIRST_CONVERT_KEY,
+  IMPORT_DAY_KEY,
+  isImportDay,
   isLockedDay,
   listPairs,
   loadMapping,
@@ -13,6 +15,7 @@ import {
   matchStored,
   pairId,
   recordConvert,
+  recordImport,
   recordLocked,
   savePairMapping,
   type MappingStoreV2,
@@ -297,6 +300,52 @@ describe('updatePairMapping', () => {
 
   it('짝은 있어도 저장하지 않은 방향이면 not_found 이다', () => {
     expect(updatePairMapping(ID, 'to_market', [], seeded())).toEqual({ ok: false, reason: 'not_found' })
+  })
+
+  it('열 맞춤을 고쳐도 짝의 마지막 사용 시각과 그 방향의 저장 시각은 그대로다', () => {
+    const storage = seeded()
+    const edited = [{ target: '고객주문번호', source: '수취인명' }, { target: '받는분성명', source: null }]
+
+    updatePairMapping(ID, 'to_courier', edited, storage)
+
+    const [pair] = loaded(storage).pairs
+    expect(pair.lastUsedAt).toBe('2026-11-10T00:00:00.000Z')
+    expect(pair.mappings.to_courier?.savedAt).toBe('2026-11-10T00:00:00.000Z')
+  })
+})
+
+describe('recordImport·isImportDay', () => {
+  it('UTC 로는 전날이어도 서울 날짜로 적는다', () => {
+    const storage = fakeStorage()
+
+    recordImport(new Date('2026-12-01T15:30:00Z'), storage)
+
+    expect(storage.getItem(IMPORT_DAY_KEY)).toBe('2026-12-02')
+  })
+
+  it('들여온 날 서울 자정 1초 전이면 true 이다', () => {
+    const storage = fakeStorage()
+    recordImport(new Date('2026-11-30T14:59:59Z'), storage)
+
+    expect(isImportDay(new Date('2026-11-30T14:59:59Z'), storage)).toBe(true)
+  })
+
+  it('들여온 날 다음 날 서울 자정이 되면 false 이다', () => {
+    const storage = fakeStorage()
+    recordImport(new Date('2026-11-30T14:59:59Z'), storage)
+
+    expect(isImportDay(new Date('2026-11-30T15:00:00Z'), storage)).toBe(false)
+  })
+
+  it('날짜를 적은 적이 없으면 false 이다', () => {
+    expect(isImportDay(new Date('2026-12-02T00:00:00Z'), fakeStorage())).toBe(false)
+  })
+
+  it('저장소가 막혀 있으면 적을 때도 읽을 때도 던지지 않고 읽으면 false 이다', () => {
+    const storage = throwingStorage()
+
+    expect(() => recordImport(new Date('2026-12-02T00:00:00Z'), storage)).not.toThrow()
+    expect(isImportDay(new Date('2026-12-02T00:00:00Z'), storage)).toBe(false)
   })
 })
 
