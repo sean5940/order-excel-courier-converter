@@ -1,8 +1,17 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+    match /preregistrations/{id} {
+      // createdAt 은 commit 의 updateTransforms(setToServerValue: REQUEST_TIME)로만 채워진다.
+      // 클라이언트 timestampValue 로는 이 조건을 맞출 수 없어 createDocument 경로는 막힌다(의도).
+      allow create: if request.resource.data.keys().hasOnly(['email', 'feature', 'createdAt'])
+                    && request.resource.data.keys().hasAll(['email', 'feature', 'createdAt'])
+                    && request.resource.data.email is string
+                    && request.resource.data.email.size() <= 254
+                    && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+$')
+                    && request.resource.data.feature in ['multi_market', 'bundle']
+                    && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
     }
   }
 }
