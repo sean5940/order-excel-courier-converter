@@ -1,5 +1,5 @@
 // 두 변환 화면을 잇는 개인정보 인수 시험(셀 값이 브라우저 밖으로 나가지 않는다).
-// TC 문장은 context/TASK-0d.md 2절(test-plan 2절) 원문이다.
+// TC 문장은 이전 증분 test-plan 2절 원문이다. 화면 Key 는 support/flows.ts 가 두 번째 증분 접두로 찾는다.
 import { describe, expect, test } from 'vitest'
 import { courierTemplateFile, marketTemplateFile, orderFile, replyFile } from './support/excel'
 import { convertOrderNew, convertReplyNew, setupAcceptanceEnv } from './support/flows'
@@ -32,7 +32,9 @@ describe('셀 값과 이벤트 매개변수', () => {
 
       await gotoPath(page, env.server().baseUrl, '/reverse')
       const reply = replyFile('TC004', 20)
-      await expectDownloads(await convertReplyNew(page, { reply: reply.file, template: marketTemplateFile() }), 1)
+      // 두 번째 증분: 앞 변환이 스마트스토어·CJ대한통운 짝을 저장해 02 에 「저장한 짝」 이 보인다.
+      // 쿠팡·한진으로 바꾸려면 「새 짝 만들기」 를 먼저 고른다(UXDR-0003 2절). 단언은 그대로다
+      await expectDownloads(await convertReplyNew(page, { reply: reply.file, template: marketTemplateFile(), newPair: true }), 1)
 
       await expectEvent(recorder, 'convert_complete', { 'ep.direction': 'to_courier' })
       await expectEvent(recorder, 'convert_complete', { 'ep.direction': 'to_market' })

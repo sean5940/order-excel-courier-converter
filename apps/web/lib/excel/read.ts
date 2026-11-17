@@ -1,9 +1,11 @@
 import * as XLSX from 'xlsx'
+import { encryptionKind } from './decrypt'
 
 export type SheetData = { fileName: string; headers: string[]; rows: string[][] }
 export type ReadError =
   | { kind: 'not_excel' }
   | { kind: 'encrypted' }
+  | { kind: 'encrypted_unsupported' }
   | { kind: 'no_rows' }
 export type ReadResult = { ok: true; sheet: SheetData } | { ok: false; error: ReadError }
 
@@ -14,25 +16,14 @@ function startsWith(bytes: Uint8Array, signature: number[]): boolean {
   return signature.every((value, index) => bytes[index] === value)
 }
 
-function utf16le(text: string): number[] {
-  return [...text].flatMap((char) => [char.charCodeAt(0), 0])
-}
-
-function includesBytes(bytes: Uint8Array, pattern: number[]): boolean {
-  for (let start = 0; start + pattern.length <= bytes.length; start += 1) {
-    if (pattern.every((value, offset) => bytes[start + offset] === value)) return true
-  }
-  return false
-}
-
 export function isEncryptedWorkbook(data: ArrayBuffer): boolean {
-  const bytes = new Uint8Array(data)
-  if (!startsWith(bytes, CFB_SIGNATURE)) return false
-  return includesBytes(bytes, utf16le('EncryptionInfo')) || includesBytes(bytes, utf16le('EncryptedPackage'))
+  return encryptionKind(data) !== null
 }
 
 type RawTable = { headers: string[]; rows: string[][] }
-type TableResult = { ok: true; table: RawTable } | { ok: false; error: { kind: 'not_excel' } | { kind: 'encrypted' } }
+type TableResult =
+  | { ok: true; table: RawTable }
+  | { ok: false; error: { kind: 'not_excel' } | { kind: 'encrypted' } | { kind: 'encrypted_unsupported' } }
 
 function readTable(data: ArrayBuffer): TableResult {
   const bytes = new Uint8Array(data)
@@ -40,7 +31,8 @@ function readTable(data: ArrayBuffer): TableResult {
   if (!startsWith(bytes, ZIP_SIGNATURE) && !startsWith(bytes, CFB_SIGNATURE)) {
     return { ok: false, error: { kind: 'not_excel' } }
   }
-  if (isEncryptedWorkbook(data)) return { ok: false, error: { kind: 'encrypted' } }
+  const kind = encryptionKind(data)
+  if (kind !== null) return { ok: false, error: { kind: kind === 'agile' ? 'encrypted' : 'encrypted_unsupported' } }
 
   let book: XLSX.WorkBook
   try {

@@ -10,6 +10,11 @@ export type AnalyticsEvent =
   | { name: 'locked_feature_impression'; params: { feature: Feature } }
   | { name: 'price_view'; params: { feature: Feature } }
   | { name: 'preregister_submit'; params: { feature: Feature } }
+  | { name: 'file_locked'; params: { direction: Direction; market: Market } }
+  | { name: 'file_unlocked'; params: { direction: Direction; market: Market } }
+  | { name: 'locked_convert'; params: { direction: Direction; market: Market; courier: Courier; row_count: number } }
+  | { name: 'pair_add'; params: { market: Market; courier: Courier } }
+  | { name: 'multi_market_preregister'; params: { feature: 'multi_market' } }
 
 declare global {
   interface Window {

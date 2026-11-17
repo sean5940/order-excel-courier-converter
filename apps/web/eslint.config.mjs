@@ -29,6 +29,18 @@ const networkRules = {
 
 const networkRulesOff = Object.fromEntries(Object.keys(networkRules).map((name) => [name, 'off']))
 
+const xlsxPopulateMessage = 'xlsx-populate 는 시험 자료 만들기 전용이라 앱 코드에서 쓰지 않는다.'
+
+const xlsxPopulateRule = {
+  'no-restricted-imports': [
+    'error',
+    {
+      paths: [{ name: 'xlsx-populate', message: xlsxPopulateMessage }],
+      patterns: [{ group: ['xlsx-populate/*'], message: xlsxPopulateMessage }],
+    },
+  ],
+}
+
 const eslintConfig = [
   { ignores: ['.next/**', 'out/**', 'node_modules/**', '.ultra/**', 'next-env.d.ts'] },
   ...compat.extends('next/core-web-vitals', 'next/typescript'),
@@ -36,11 +48,17 @@ const eslintConfig = [
     languageOptions: { globals: { fetch: 'readonly', XMLHttpRequest: 'readonly' } },
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      'no-console': 'error',
       ...networkRules,
     },
   },
   { files: ['lib/preregister.ts', 'lib/consent.ts'], rules: networkRulesOff },
-  { files: ['test/**'], rules: networkRulesOff },
+  {
+    files: ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}', 'lib/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.ts', '**/*.test.tsx'],
+    rules: xlsxPopulateRule,
+  },
+  { files: ['test/**'], rules: { ...networkRulesOff, 'no-console': 'off' } },
 ]
 
 export default eslintConfig

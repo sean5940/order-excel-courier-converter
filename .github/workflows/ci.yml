@@ -1,4 +1,4 @@
-# CI 체크 정의(ADR-0001 7절). CI 는 하네스가 로컬에서 돌린다(ADR-0049).
+# CI 체크 정의(ADR-0002 7절). CI 는 하네스가 로컬에서 돌린다(ADR-0049).
 # uses 단계(checkout·setup-node·setup-java·upload-artifact)는 로컬 실행이 건너뛰고,
 # 런타임 판은 저장소 루트 .tool-versions(java zulu-21.54.109)에 기댄다.
 # 앞의 넷(typecheck·lint·unit·build)이 필수이고 acceptance 는 비필수다.
@@ -9,7 +9,7 @@ on:
 
 jobs:
   typecheck:
-    name: CIC-0001 타입 검사
+    name: CIC-0006 타입 검사
     runs-on: ubuntu-latest
     steps:
       - name: 저장소 받기
@@ -24,7 +24,7 @@ jobs:
         run: cd apps/web && npx tsc --noEmit
 
   lint:
-    name: CIC-0002 린트
+    name: CIC-0007 린트
     runs-on: ubuntu-latest
     steps:
       - name: 저장소 받기
@@ -39,7 +39,7 @@ jobs:
         run: cd apps/web && npx eslint .
 
   unit:
-    name: CIC-0003 단위 시험
+    name: CIC-0008 단위 시험
     runs-on: ubuntu-latest
     steps:
       - name: 저장소 받기
@@ -54,7 +54,7 @@ jobs:
         run: cd apps/web && npx vitest run --exclude 'test/acceptance/**' --reporter=default --reporter=json --outputFile.json=.ultra/test-report.json
 
   build:
-    name: CIC-0004 정적 빌드
+    name: CIC-0009 정적 빌드
     runs-on: ubuntu-latest
     steps:
       - name: 저장소 받기
@@ -69,7 +69,7 @@ jobs:
         run: cd apps/web && npm run build
 
   acceptance:
-    name: CIC-0005 acceptance 인수 시험
+    name: CIC-0010 acceptance 인수 시험
     runs-on: ubuntu-latest
     steps:
       - name: 저장소 받기

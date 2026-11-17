@@ -22,3 +22,17 @@ export const COURIER_LABELS: Record<Courier, string> = {
 
 export type Direction = 'to_courier' | 'to_market'
 export type Feature = 'multi_market' | 'bundle'
+
+// 마켓 라벨 끝소리에 맞춘 조사. 라벨이 고정이라 표로 둔다
+const PAIR_JOSA: Record<Market, string> = {
+  smartstore: '와',
+  coupang: '과',
+  '11st': '와',
+  gmarket: '과',
+  auction: '과',
+  other: '와',
+}
+
+export function pairLabel(market: Market, courier: Courier): string {
+  return `${MARKET_LABELS[market]}${PAIR_JOSA[market]} ${COURIER_LABELS[courier]}`
+}
