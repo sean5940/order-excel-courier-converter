@@ -99,6 +99,27 @@ describe('suggestMapping', () => {
       { target: '배송메모', source: null },
     ])
   })
+
+  it('원본에 상품명보다 앞선 상품번호 열이 있어도 품목명 칸은 상품명으로 추천한다', () => {
+    const mapping = suggestMapping(['상품번호', '상품명'], ['품목명'])
+
+    expect(mapping.pairs).toEqual([{ target: '품목명', source: '상품명' }])
+  })
+
+  it('견본에 상품명 칸이 있어 원본 상품명이 이미 짝지어졌어도 품목명 칸은 상품명으로 추천한다', () => {
+    const mapping = suggestMapping(['상품번호', '상품명'], ['상품명', '품목명'])
+
+    expect(mapping.pairs).toEqual([
+      { target: '상품명', source: '상품명' },
+      { target: '품목명', source: '상품명' },
+    ])
+  })
+
+  it('원본에 상품명 열이 없으면 품목명 칸은 같은 뜻의 다른 열로 추천한다', () => {
+    const mapping = suggestMapping(['주문번호', '상품번호'], ['품목명'])
+
+    expect(mapping.pairs).toEqual([{ target: '품목명', source: '상품번호' }])
+  })
 })
 
 describe('convertInChunks', () => {

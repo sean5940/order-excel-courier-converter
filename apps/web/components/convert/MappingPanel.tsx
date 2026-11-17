@@ -1,6 +1,6 @@
 import { useId, type JSX } from 'react'
 import type { Direction } from '../../lib/catalog'
-import { marketVisibleTargets, type ColumnMapping } from '../../lib/excel/convert'
+import { EMPTY_SOURCE_LABEL, marketVisibleTargets, type ColumnMapping } from '../../lib/excel/convert'
 import { COMMON_COPY, uxKey, uxKeyOf01, type ScreenCopy } from './copy'
 import { columnLetter } from './state'
 
@@ -44,17 +44,18 @@ export function MappingPanel(props: {
             </label>
             <select
               id={`${id}-${index}`}
+              aria-label={`${pair.target}에 넣을 열`}
               className={`${SELECT} flex-1`}
               value={pair.source ?? ''}
               disabled={props.busy}
               onChange={(event) => props.onChange(index, event.currentTarget.value === '' ? null : event.currentTarget.value)}
             >
-              <option value="">{COMMON_COPY.blankOption}</option>
               {mapping.sourceHeaders.map((header, column) => (
                 <option key={column} value={header}>
                   {`${columnLetter(column)} ${header}`}
                 </option>
               ))}
+              <option value="">{EMPTY_SOURCE_LABEL}</option>
             </select>
           </li>
         ))}
