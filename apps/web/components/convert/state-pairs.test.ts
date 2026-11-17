@@ -152,6 +152,17 @@ describe('빠진 열 오류에서 열 맞춤 새로 정하기', () => {
     const state = run(initialState('to_courier'), ...missingError, { type: 'remap_started' })
     expect(showsSavedNotice(state)).toBe(false)
   })
+
+  it('빠진 열 오류 뒤 새 짝 만들기를 고르고 견본을 올리면 오류가 걷히고 열 맞춤이 열린다', () => {
+    const state = run(
+      initialState('to_courier'),
+      ...missingError,
+      { type: 'pair_selected', selection: { kind: 'new' } },
+      templateFile(COURIER_TEMPLATE),
+    )
+    expect(state.issue).toBeNull()
+    expect(state.mapping?.sourceHeaders).toEqual(MISSING)
+  })
 })
 
 describe('변환을 마친 뒤의 짝 선택', () => {

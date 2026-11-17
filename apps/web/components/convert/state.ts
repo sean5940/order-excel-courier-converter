@@ -101,7 +101,9 @@ function storedFor(state: ScreenState): StoredMapping | null {
 
 // 짝·견본·파일이 바뀔 때마다 열 맞춤을 다시 정한다(구현 문서 A9)
 function derive(state: ScreenState): ScreenState {
-  const base = { ...state, editing: false }
+  // 빠진 열 오류는 짝·파일에 따라 아래에서 다시 판정하므로 앞선 판정을 비운다
+  const issue = state.issue?.kind === 'missing_columns' ? null : state.issue
+  const base = { ...state, editing: false, issue }
   const stored = storedFor(state)
   if (stored === null) {
     const mapping = state.data !== null && state.template !== null ? suggestFor(state.direction, state.data.headers, state.template.headers) : null
