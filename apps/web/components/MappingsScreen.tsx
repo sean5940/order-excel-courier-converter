@@ -1,9 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useReducer } from 'react'
+import { useEffect, useReducer, useRef } from 'react'
 import type { JSX } from 'react'
+import { track } from '../lib/analytics'
 import { deletePairMapping, loadStore, updatePairMapping } from '../lib/mapping-store'
+import { shouldTrackOffer } from './convert/events'
+import { MappingTransfer } from './MappingTransfer'
 import { MAPPINGS_COPY, mappingsKey } from './mappings/copy'
 import { DeleteConfirm } from './mappings/DeleteConfirm'
 import { EditPanel } from './mappings/EditPanel'
@@ -15,6 +18,7 @@ import {
   listRows,
   reducer,
   sameKey,
+  showsTransfer,
   viewOf,
   type MappingListRow,
   type OpenRow,
@@ -24,10 +28,20 @@ import { StorageErrorPanel } from './mappings/StorageErrorPanel'
 // 저장한 열 맞춤 목록. 저장본은 이 브라우저에만 있어 첫 그림(정적 HTML 포함)은 빈 자리이고 effect 에서 읽는다
 export function MappingsScreen(): JSX.Element {
   const [state, dispatch] = useReducer(reducer, initialState)
+  // 내려받기 버튼 알림은 화면이 떠 있는 동안 버튼이 처음 보일 때 한 번만 보낸다
+  const offerSent = useRef(false)
+  const savedCount = state.view === 'ready' ? state.pairs.length : 0
 
   useEffect(() => {
     dispatch({ type: 'loaded', result: loadStore() })
   }, [])
+
+  // 처음부터 짝이 있거나, 빈 상태에서 들여와 짝이 0 에서 늘 때 버튼이 처음 보인다
+  useEffect(() => {
+    if (!shouldTrackOffer(offerSent.current, savedCount)) return
+    offerSent.current = true
+    track({ name: 'mapping_export_offer', params: { place: 'mappings', pair_count: savedCount } })
+  }, [savedCount])
 
   function panelOf(row: MappingListRow, open: OpenRow): JSX.Element {
     const { pairId, direction } = row.key
@@ -58,8 +72,9 @@ export function MappingsScreen(): JSX.Element {
   }
 
   const view = viewOf(state)
+  // 빈 상태 안내 → 열 맞춤 파일 패널 → 목록 순서를 고정해, 빈 상태에서 들여와 목록이 생겨도 패널이 다시 그려지지 않고 결과 문구가 남는다
   return (
-    <div className="mt-6">
+    <div className="mt-6 flex flex-col gap-4">
       {view === 'loading' && <div aria-busy="true" className="min-h-24" />}
       {view === 'error' && <StorageErrorPanel />}
       {view === 'empty' && (
@@ -76,6 +91,9 @@ export function MappingsScreen(): JSX.Element {
             {MAPPINGS_COPY.emptyLink}
           </Link>
         </section>
+      )}
+      {showsTransfer(state) && (
+        <MappingTransfer pairCount={savedCount} onImported={(store) => dispatch({ type: 'loaded', result: { ok: true, store } })} />
       )}
       {state.view === 'ready' && view === 'list' && (
         <ul

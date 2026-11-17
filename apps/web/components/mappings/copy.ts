@@ -20,6 +20,16 @@ export const MAPPINGS_COPY = {
   emptyLink: '주문을 택배 양식으로 변환하기',
   errorTitle: '저장한 열 맞춤을 읽지 못했어요',
   errorBody: '이 브라우저가 저장 공간을 막고 있어요. 개인 정보 보호 창이라면 일반 창에서 다시 열어 주세요.',
+  transferTitle: '열 맞춤 파일',
+  transferNote: '다른 브라우저나 PC 로 옮기려면 파일로 내려받아 그곳에서 들여오세요. 파일에는 열 이름만 담기고 주문 내용은 담기지 않아요.',
+  transferNoteEmpty: '다른 브라우저에서 내려받은 열 맞춤 파일이 있으면 여기로 들여오세요.',
+  exportButton: '열 맞춤 파일 내려받기',
+  importButton: '열 맞춤 파일 들여오기',
+  importResultTitle: (pairs: number) => `짝 ${pairs}개의 열 맞춤을 들여왔어요`,
+  importResultDetail: (added: number, replaced: number) =>
+    `새로 더한 짝 ${added}개, 바꾼 짝 ${replaced}개예요. 파일에 없는 열 맞춤은 그대로 두었어요.`,
+  importErrorTitle: '이 변환기에서 내려받은 열 맞춤 파일이 아니에요',
+  importErrorDetail: '「열 맞춤 파일 내려받기」 로 받은 파일을 다시 골라 주세요. 저장한 열 맞춤은 바꾸지 않았어요.',
 } as const
 
 // 세 번째 증분이 다시 올리거나 새로 단 요소(brief 4.3 레지스트리). 지우기 확인·고치기 패널 같은 나머지 요소는 i2 Key 그대로다
