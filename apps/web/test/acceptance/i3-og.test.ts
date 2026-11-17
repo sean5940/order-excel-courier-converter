@@ -25,14 +25,19 @@ function parseUrl(value: string): URL | null {
 
 type TitleBox = { left: number; top: number; right: number; bottom: number; width: number; height: number; shown: boolean }
 
-/** 글자가 정확히 제목 글자이고 자식 요소가 없는 요소의 상자와 숨김 여부. 브라우저 안에서 도는 함수라 바깥 변수를 쓰지 않는다 */
+/**
+ * 글자가 정확히 제목 글자인 요소 가운데 가장 깊은 것(같은 글자인 자식 요소가 없는 것)의 상자와 숨김 여부.
+ * `<h1><span>송장</span> 엑셀 변환기</h1>` 처럼 글자 일부를 자식으로 감싼 마크업도 h1 을 찾는다.
+ * 브라우저 안에서 도는 함수라 바깥 변수를 쓰지 않는다
+ */
 async function findTitleBoxes(page: Page, text: string): Promise<TitleBox[]> {
   try {
     return await page.evaluate((target) => {
       const boxes: TitleBox[] = []
-      for (const element of Array.from(document.querySelectorAll('*'))) {
-        if (element.children.length > 0) continue
-        if ((element.textContent ?? '').replace(/\s+/g, ' ').trim() !== target) continue
+      const textOf = (node: Element) => (node.textContent ?? '').replace(/\s+/g, ' ').trim()
+      for (const element of Array.from(document.body?.querySelectorAll('*') ?? [])) {
+        if (textOf(element) !== target) continue
+        if (Array.from(element.children).some((child) => textOf(child) === target)) continue
         const rect = element.getBoundingClientRect()
         // opacity 는 조상 것이 곱해져서 보이는 정도가 정해진다
         let opacity = 1

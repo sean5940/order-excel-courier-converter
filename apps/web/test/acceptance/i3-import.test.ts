@@ -296,14 +296,17 @@ describe('UX-order-excel-courier-converter-i3-03 열 맞춤 파일 들여오기'
       await expectEvent(recorder, 'mapping_import', invalid, 6)
       await expectNoNewEvent(recorder, 'mapping_import_ok')
 
-      // 페이지를 다시 열어도 저장본과 줄은 그대로다
-      await gotoPath(page, env.server().baseUrl, '/mappings')
-      await acceptConsent(page, false)
-      await expectVisibleCount(page, ROW, 3)
-      expect(await visibleTexts(page, ROW), '다시 연 뒤 줄 글자와 순서').toEqual(rowsBefore)
-      expect(await localValue(page, 'oecc.mappings.v2'), '다시 연 뒤 저장본 원문').toBe(storeBefore)
+      // 페이지를 다시 열어도 저장본과 줄은 그대로다. 오류가 떠 있는 원래 페이지는 아래 확인에 쓰려고 두고 같은 문맥의 새 페이지로 연다
+      const reopened = await context.newPage()
+      await gotoPath(reopened, env.server().baseUrl, '/mappings')
+      await acceptConsent(reopened, false)
+      await expectVisibleCount(reopened, ROW, 3)
+      expect(await visibleTexts(reopened, ROW), '다시 연 뒤 줄 글자와 순서').toEqual(rowsBefore)
+      expect(await localValue(reopened, 'oecc.mappings.v2'), '다시 연 뒤 저장본 원문').toBe(storeBefore)
+      await reopened.close().catch(() => undefined)
 
-      // 같은 입력 버튼으로 맞는 파일을 다시 고를 수 있다
+      // 오류가 떠 있는 페이지에서 같은 입력 버튼으로 맞는 파일을 고르면 오류가 사라지고 결과가 보인다
+      await expectVisible(page, IMPORT_ERROR)
       await uploadTo(page, IMPORT_INPUT, importedAbcFile('열맞춤-TC005.json'))
       await expectHidden(page, IMPORT_ERROR)
       await expectVisible(page, IMPORT_RESULT)

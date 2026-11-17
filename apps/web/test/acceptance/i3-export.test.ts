@@ -2,6 +2,7 @@
 // TC 문장은 context/TASK-0d.md 3절 원문이다. 다시 올린 요소와 열 맞춤 파일 요소는 keyI3, 이전 Key 는 keyI2 로만 요소를 찾는다.
 // 열 맞춤 파일(.json)과 변환 결과(.xlsx)는 download 의 확장자로 구분한다(test-plan 1절).
 import { describe, expect, test } from 'vitest'
+import type { Page } from 'playwright'
 import { courierTemplateFile, orderFile, replyFile, sheetFile } from './support/excel'
 import { convertOrderNew, convertOrderSaved, convertReplyNew, setupAcceptanceEnv } from './support/flows'
 import { expectDownloadsOfKind, readJsonDownload } from './support/downloads'
@@ -29,11 +30,29 @@ import {
   gotoPath,
   keyI3,
   trackDownloads,
+  waitUntil,
 } from './support/ui'
 
 const env = setupAcceptanceEnv()
 
 const ROW = keyI3('03', 'mapping_row')
+const TRANSFER_PANEL = keyI3('03', 'transfer_panel')
+const TRANSFER_TITLE = '열 맞춤 파일'
+
+/** 「열 맞춤 파일」 패널 안에 글자가 정확히 title 인 요소가 보인다 */
+async function expectPanelTitle(page: Page, title: string): Promise<void> {
+  const probe = async () => {
+    try {
+      const found = page.locator(TRANSFER_PANEL).getByText(title, { exact: true })
+      for (let i = 0; i < (await found.count()); i += 1) if (await found.nth(i).isVisible()) return true
+      return false
+    } catch {
+      return false
+    }
+  }
+  const visible = await waitUntil(probe, (v) => v)
+  expect(visible, `${TRANSFER_PANEL} 안에 「${title}」 제목이 보여야 한다`).toBe(true)
+}
 
 type ExportedPair = { market?: unknown; courier?: unknown; mappings?: Record<string, unknown> }
 
@@ -168,12 +187,15 @@ describe('UX-order-excel-courier-converter-i3-01·02·03 열 맞춤 파일 내�
       await gotoPath(page, env.server().baseUrl, '/mappings')
       await acceptConsent(page)
       await expectText(page, keyI3('03', 'screen_title'), '저장한 열 맞춤')
-      await expectVisible(page, keyI3('03', 'transfer_panel'))
-      // 「열 맞춤 파일」 제목에는 Key 가 없어 패널 글자에 든 것으로 본다
-      await expectTextContains(page, keyI3('03', 'transfer_panel'), '열 맞춤 파일')
-      await expectTextContains(page, keyI3('03', 'transfer_panel'), I3_TEXT.transferNote)
+      await expectVisible(page, TRANSFER_PANEL)
+      // 「열 맞춤 파일」 제목에는 Key 가 없어 패널 안에서 글자가 정확히 그것인 요소로 찾는다(버튼 글자와 섞이지 않게 exact)
+      await expectPanelTitle(page, TRANSFER_TITLE)
+      await expectTextContains(page, TRANSFER_PANEL, I3_TEXT.transferNote)
       await expectText(page, keyI3('03', 'export_button'), I3_TEXT.exportButton)
       await expectText(page, keyI3('03', 'import_button'), I3_TEXT.importButton)
+      // 두 버튼은 패널 안에 함께 보인다
+      await expectVisibleCount(page, `${TRANSFER_PANEL} ${keyI3('03', 'export_button')}`, 1)
+      await expectVisibleCount(page, `${TRANSFER_PANEL} ${keyI3('03', 'import_button')}`, 1)
       await expectVisibleCount(page, ROW, 3)
 
       await expectEvent(saved.recorder, 'mapping_export_offer', { 'ep.place': 'mappings', 'epn.pair_count': '2' })
@@ -194,8 +216,9 @@ describe('UX-order-excel-courier-converter-i3-01·02·03 열 맞춤 파일 내�
       await acceptConsent(emptyPage)
       await expectText(emptyPage, keyI3('03', 'empty_message'), I3_TEXT.emptyMessage)
       await expectText(emptyPage, keyI3('03', 'empty_link'), I3_TEXT.emptyLink)
-      await expectTextContains(emptyPage, keyI3('03', 'transfer_panel'), I3_TEXT.transferNoteEmpty)
+      await expectTextContains(emptyPage, TRANSFER_PANEL, I3_TEXT.transferNoteEmpty)
       await expectText(emptyPage, keyI3('03', 'import_button'), I3_TEXT.importButton)
+      await expectVisibleCount(emptyPage, `${TRANSFER_PANEL} ${keyI3('03', 'import_button')}`, 1)
       await expectNotVisible(emptyPage, keyI3('03', 'export_button'))
       await expectNoNewEvent(empty.recorder, 'mapping_export_offer')
     },
