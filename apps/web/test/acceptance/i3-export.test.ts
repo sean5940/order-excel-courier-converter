@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest'
 import type { Page } from 'playwright'
 import { courierTemplateFile, orderFile, replyFile, sheetFile } from './support/excel'
-import { convertOrderNew, convertOrderSaved, convertReplyNew, setupAcceptanceEnv } from './support/flows'
+import { ORDER_MAPPING, convertOrderNew, convertOrderSaved, convertReplyNew, setupAcceptanceEnv } from './support/flows'
 import { expectDownloadsOfKind, readJsonDownload } from './support/downloads'
 import {
   COUPANG_HANJIN_MAPPING,
@@ -90,8 +90,15 @@ describe('UX-order-excel-courier-converter-i3-01·02·03 열 맞춤 파일 내�
       await expectNoNewEvent(recorder, 'mapping_export_offer')
 
       // 2·3. 새 짝으로 변환하면 결과 패널과 안내가 뜨고 제안 이벤트가 변환 완료 뒤에 한 건 기록된다
+      // 5단계 원문은 품목명을 source: null 로 기대한다. 01 화면이 품목명에 비슷한 열을 미리 골라 둘 수 있어서
+      // 2단계에서 네 짝을 정한 뒤 품목명 행은 빈 선택지(value '')로 비워 둔다.
       const order = orderFile('TC001', 20)
-      const converted = await convertOrderNew(page, { order: order.file, template: courierTemplateFile(), newPair: true })
+      const converted = await convertOrderNew(page, {
+        order: order.file,
+        template: courierTemplateFile(),
+        newPair: true,
+        mapping: [...ORDER_MAPPING, ['품목명', '']],
+      })
       await expectDownloadsOfKind(converted, 'xlsx', 1)
       await expectVisible(page, keyI3('01', 'result_panel'))
       await expectText(page, keyI3('01', 'result_title'), I3_TEXT.resultTitle)
