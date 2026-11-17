@@ -14,6 +14,9 @@ import type * as Pricing from './pricing'
 import type * as ConvertScreenModule from '../components/ConvertScreen'
 import type * as LockedFeaturesModule from '../components/LockedFeatures'
 import type * as PricingScreenModule from '../components/PricingScreen'
+import type * as PasswordPanelModule from '../components/PasswordPanel'
+import type * as MappingsScreenModule from '../components/MappingsScreen'
+import type * as MappingsRoute from '../app/mappings/page'
 import type * as ConsentBannerModule from '../components/ConsentBanner'
 import type * as SitemapRoute from '../app/sitemap'
 import type * as RobotsRoute from '../app/robots'
@@ -204,6 +207,13 @@ describe('공개 API 시그니처', () => {
     expectTypeOf<ReturnType<typeof LockedFeaturesModule.LockedFeatures>>().toEqualTypeOf<JSX.Element>()
     expectTypeOf<Parameters<typeof PricingScreenModule.PricingScreen>>().toEqualTypeOf<[]>()
     expectTypeOf<ReturnType<typeof PricingScreenModule.PricingScreen>>().toEqualTypeOf<JSX.Element>()
+    expectTypeOf<Parameters<typeof PasswordPanelModule.PasswordPanel>>().toEqualTypeOf<
+      [props: { direction: Direction; status: 'idle' | 'opening' | 'wrong'; onUnlock: (password: string) => void; onReupload: () => void }]
+    >()
+    expectTypeOf<ReturnType<typeof PasswordPanelModule.PasswordPanel>>().toEqualTypeOf<JSX.Element>()
+    expectTypeOf<Parameters<typeof MappingsScreenModule.MappingsScreen>>().toEqualTypeOf<[]>()
+    expectTypeOf<ReturnType<typeof MappingsScreenModule.MappingsScreen>>().toEqualTypeOf<JSX.Element>()
+    expectTypeOf<typeof MappingsRoute.default>().toEqualTypeOf<() => JSX.Element>()
     expectTypeOf<Parameters<typeof ConsentBannerModule.ConsentBanner>>().toEqualTypeOf<[]>()
     expectTypeOf<ReturnType<typeof ConsentBannerModule.ConsentBanner>>().toEqualTypeOf<JSX.Element | null>()
 
