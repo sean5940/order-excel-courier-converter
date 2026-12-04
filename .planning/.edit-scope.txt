@@ -1,0 +1,6 @@
+apps/web/components/LockedFeatures.tsx
+apps/web/components/PricingScreen.tsx
+apps/web/components/PreregisterForm.tsx
+apps/web/app/pricing/page.tsx
+apps/web/lib/seo.ts
+.planning/epics/order-excel-courier-converter/impl/TASK-2.md
