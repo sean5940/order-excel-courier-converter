@@ -1,0 +1,10 @@
+apps/web/components/convert/state.ts
+apps/web/components/convert/state-pairs.test.ts
+apps/web/components/convert/state-locked.test.ts
+apps/web/components/convert/IssuePanel.tsx
+apps/web/components/convert/MappingPanel.tsx
+apps/web/components/convert/FilePanel.tsx
+apps/web/components/convert/copy.ts
+apps/web/components/ConvertScreen.tsx
+apps/web/components/PasswordPanel.tsx
+.planning/epics/order-excel-courier-converter-i2/impl/TASK-1.md
